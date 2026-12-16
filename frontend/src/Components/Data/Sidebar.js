@@ -20,6 +20,7 @@ import {
   UserSearch,
   CalendarCheck,
   Building,
+  Settings2,
 } from "lucide-react";
 
 export const Dashboard = {
@@ -31,21 +32,23 @@ export const Dashboard = {
     role: "Super Administrator",
 
     sidebar: [
-      { title: "Dashboard", icon: LayoutDashboard, path: "/superadmin/dashboard" },
+      { title: "Overview", icon: LayoutDashboard, path: "/superadmin/overview" },
       { title: "Branch Management", icon: Building2, path: "/superadmin/branches" },
       { title: "Students", icon: GraduationCap, path: "/superadmin/students" },
       { title: "Admissions", icon: FileText, path: "/superadmin/admissions" },
-      { title: "Leads", icon: UserCheck, path: "/superadmin/leads" },
+      { title: "Leads/Enquiries", icon: UserCheck, path: "/superadmin/leadsenquiries" },
       { title: "Courses", icon: BookOpen, path: "/superadmin/courses" },
       { title: "Batches", icon: CalendarDays, path: "/superadmin/batches" },
       { title: "Trainers", icon: Users, path: "/superadmin/trainers" },
       { title: "Attendance", icon: ClipboardList, path: "/superadmin/attendance" },
-      { title: "Academic Progress", icon: TrendingUp, path: "/superadmin/academic-progress" },
+      { title: "Academic Progress", icon: TrendingUp, path: "/superadmin/academicprogress" },
       { title: "Examinations", icon: ClipboardList, path: "/superadmin/examinations" },
       { title: "HR", icon: BriefcaseBusiness, path: "/superadmin/hr" },
       { title: "Employees", icon: Users, path: "/superadmin/employees" },
       { title: "Fees", icon: IndianRupee, path: "/superadmin/fees" },
       { title: "Reports", icon: BarChart3, path: "/superadmin/reports" },
+      { title: "Notification", icon:Bell, path: "/superadmin/notification"},
+      { title: "Settings", icon:Settings2, path: "/superadmin/settings"}
     ],
   },
 
