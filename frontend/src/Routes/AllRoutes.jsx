@@ -37,6 +37,7 @@ import Setting from "../Components/Superadmin/pages/Settings";
 // ================= TRAINER =================
 
 import TrainerLayout from "../Components/Trainer/TrainerLayout";
+
 import TrainerOverview from "../Components/Trainer/Pages/Overview";
 import MyCourses from "../Components/Trainer/Pages/Mycourses";
 import MyBatches from "../Components/Trainer/Pages/Mybatches";
@@ -53,6 +54,29 @@ import LeaveRequests from "../Components/Trainer/Pages/LeaveRequests";
 import TrainerReports from "../Components/Trainer/Pages/Reports";
 import TrainerNotifications from "../Components/Trainer/Pages/Notifications";
 import TrainerSettings from "../Components/Trainer/Pages/Settings";
+
+
+// ================= STUDENTS =================
+
+import StudentsLayout from "../Components/Students/StudentsLayout";
+
+import StudentOverview from "../Components/Students/pages/Overview";
+import StundentProfile from "../Components/Students/pages/MyProfile";
+import StudentCourses from "../Components/Students/pages/MyCourses";
+import StudentBatches from "../Components/Students/pages/MyBatches";
+import StudentClassSchedule from "../Components/Students/pages/ClassSchedule";
+import StudentAttendance from "../Components/Students/pages/Attendance";
+import StudentAcademicProgress from "../Components/Students/pages/AcademicProgress";
+import StudentAssignments from "../Components/Students/pages/Assignments";
+import StudentExaminations from "../Components/Students/pages/Examinations";
+import StudentStudyMaterials from "../Components/Students/pages/StudyMaterials";
+import StudentDoubtManagement from "../Components/Students/pages/DoubtManagement";
+import StudentLeaveRequest from "../Components/Students/pages/LeaveRequests";
+import StudentFeesPayments from "../Components/Students/pages/FeesPayments";
+import StudentCertificates from "../Components/Students/pages/Certificate";
+import StudentNotifications from "../Components/Students/pages/Notification";
+import StudentSettings from "../Components/Students/pages/Settings";
+
 
 // ================= ALL ROUTES =================
 
@@ -281,6 +305,100 @@ const AllRoutes = createBrowserRouter([
       {
         path: "settings",
         element: <TrainerSettings />,
+      },
+    ],
+  },
+
+  // ================= Students =================
+
+  {
+    path: "/student",
+    element: <StudentsLayout/>,
+
+    children: [
+      {
+        index: true,
+        element: <Navigate to ="overview" replace />
+      },
+
+      {
+        path: "overview",
+        element: <StudentOverview/>
+      },
+
+      {
+        path: "my-profile",
+        element: <StundentProfile/>
+      },
+
+      {
+        path: "my-courses",
+        element: <StudentCourses/>
+      },
+
+      {
+        path: "my-batches",
+        element: <StudentBatches/>
+      },
+
+      {
+        path: "class-schedules",
+        element: <StudentClassSchedule/>
+      },
+
+      {
+        path: "attendance",
+        element: <StudentAttendance/>
+      },
+
+      {
+        path: "academic-progress",
+        element: <StudentAcademicProgress/>
+      },
+
+      {
+        path: "assignments",
+        element: <StudentAssignments/>
+      },
+
+      {
+        path: "examinations",
+        element: <StudentExaminations/>
+      },
+
+      {
+        path: "study-materials",
+        element: <StudentStudyMaterials/>
+      },
+
+      {
+        path: "doubt-management",
+        element: <StudentDoubtManagement/>
+      },
+
+      {
+        path: "leave-requests",
+        element: <StudentLeaveRequest/>
+      },
+
+      {
+        path: "fees-payments",
+        element: <StudentFeesPayments/>
+      },
+
+      {
+        path: "certificate",
+        element: <StudentCertificates/>
+      },
+
+      {
+        path: "notifications",
+        element: <StudentNotifications/>
+      },
+
+      {
+        path: "settings",
+        element: <StudentSettings/>
       },
     ],
   },
