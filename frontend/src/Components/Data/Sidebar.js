@@ -27,6 +27,9 @@ import {
   FolderOpen,
   NotebookPen,
   Star,
+  User,
+  Wallet,
+  Certificate,
 } from "lucide-react";
 
 export const Dashboard = {
@@ -123,6 +126,28 @@ export const Dashboard = {
     { title: "Reports", icon: BarChart3, path: "/trainer/reports" },
     { title: "Notifications", icon: Bell, path: "/trainer/notifications", badge: 4 },
     { title: "Settings", icon: Settings, path: "/trainer/settings" },
+  ],
+},
+  Students: {
+  role: "Students",
+
+  sidebar: [
+    { title: "Overview", icon: LayoutDashboard, path: "/student/overview" },
+    { title: "My Profile", icon: User, path: "/student/my-profile" },
+    { title: "My Courses", icon: BookOpen, path: "/student/my-courses" },
+    { title: "My Batches", icon: Users, path: "/student/my-batches" },
+    { title: "Class Schedules", icon: CalendarDays, path: "/student/class-schedules" },
+    { title: "Attendance", icon: ClipboardCheck, path: "/student/attendance" },
+    { title: "Academic Progress", icon: ChartNoAxesCombined, path: "/student/academic-progress" },
+    { title: "Assignments", icon: FileText, path: "/student/assignments" },
+    { title: "Examinations", icon: NotebookPen, path: "/student/examinations" },
+    { title: "Study Materials", icon: FolderOpen, path: "/student/study-materials" },
+    { title: "Doubt Management", icon: MessageCircleQuestion, path: "/student/doubt-management"},
+    { title: "Leave Requests", icon: CalendarClock, path: "/student/leave-requests"},
+    { title: "Fees & Payments", icon: Wallet, path: "/student/fees-payments"},
+    { title: "Certificate", icon: Certificate, path: "/student/certificate"},
+    { title: "Notifications", icon: Bell, path: "/student/notifications", badge: 4 },
+    { title: "Settings", icon: Settings, path: "/student/settings" },
   ],
 },
 
