@@ -1,15 +1,37 @@
 
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../../features/auth/context/AuthContext";
 
 function Settings() {
+  const { user: authUser, logout } = useAuth();
+  const navigate = useNavigate();
   const [classReminders, setClassReminders] = useState(true);
   const [assignmentUpdates, setAssignmentUpdates] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
 
+  const displayName = authUser?.full_name || authUser?.email || "Ankit Sharma";
   const trainer = {
-    name: "Ankit Sharma",
-    initials: "AS",
-    designation: "Senior Trainer",
-    branch: "Thane Branch",
+    name: displayName,
+    initials: displayName
+      .trim()
+      .split(/\s+/)
+      .map((p) => p[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase(),
+    designation: authUser?.roles?.[0]?.role_name || "Senior Trainer",
+    branch: authUser?.branches?.[0]?.name || "Thane Branch",
+  };
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -25,20 +47,40 @@ function Settings() {
       {/* Settings Card */}
       <div style={styles.card}>
         {/* Trainer Profile */}
-        <div style={styles.profile}>
-          <div style={styles.avatar}>
-            {trainer.initials}
+        <div style={{ ...styles.profile, justifyContent: "space-between", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+            <div style={styles.avatar}>
+              {trainer.initials}
+            </div>
+
+            <div>
+              <h2 style={styles.name}>
+                {trainer.name}
+              </h2>
+
+              <p style={styles.profileInfo}>
+                {trainer.designation} · {trainer.branch}
+              </p>
+            </div>
           </div>
 
-          <div>
-            <h2 style={styles.name}>
-              {trainer.name}
-            </h2>
-
-            <p style={styles.profileInfo}>
-              {trainer.designation} · {trainer.branch}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            style={{
+              padding: "8px 14px",
+              borderRadius: "8px",
+              border: "1px solid #fecaca",
+              background: "#fff",
+              color: "#dc2626",
+              fontSize: "12px",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            {loggingOut ? "Signing out..." : "Logout"}
+          </button>
         </div>
 
         <div style={styles.divider} />
