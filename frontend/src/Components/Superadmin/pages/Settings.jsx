@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Settings,
   User,
@@ -18,22 +19,39 @@ import {
 //   MapPin,
   CheckCircle2,
   Monitor,
+  LogOut,
 //   Smartphone,
 //   Clock,
 } from "lucide-react";
+import { useAuth } from "../../../features/auth/context/AuthContext";
 
 const Setting = () => {
+  const { user: authUser, logout } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("General");
   const [showPassword, setShowPassword] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const [profile, setProfile] = useState({
-    name: "Vikram Desai",
-    email: "vikram@nettechindia.com",
-    phone: "+91 98765 43210",
-    role: "Super Administrator",
-    branch: "Head Office",
+    name: authUser?.full_name || "Vikram Desai",
+    email: authUser?.email || "vikram@nettechindia.com",
+    phone: authUser?.phone || "+91 98765 43210",
+    role:
+      authUser?.roles?.[0]?.role_name ||
+      (authUser?.is_superuser ? "Super Administrator" : "Super Administrator"),
+    branch: authUser?.branches?.[0]?.name || "Head Office",
   });
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   const [organization, setOrganization] = useState({
     name: "NETTECH India",
@@ -216,22 +234,40 @@ const Setting = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-4 p-4 bg-[#f5f9fa] rounded-xl">
-              <div className="w-16 h-16 rounded-xl bg-[#2586a3] text-white flex items-center justify-center text-xl font-bold">
-                VD
+            <div className="flex items-center justify-between gap-4 p-4 bg-[#f5f9fa] rounded-xl flex-wrap">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-xl bg-[#2586a3] text-white flex items-center justify-center text-xl font-bold">
+                  {(profile.name || "U")
+                    .trim()
+                    .split(/\s+/)
+                    .map((p) => p[0])
+                    .slice(0, 2)
+                    .join("")
+                    .toUpperCase()}
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-[#17384f]">
+                    {profile.name}
+                  </h4>
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    {profile.role}
+                  </p>
+                  <button type="button" className="text-[10px] text-[#2586a3] mt-2 flex items-center gap-1">
+                    <Camera size={12} />
+                    Change profile photo
+                  </button>
+                </div>
               </div>
-              <div>
-                <h4 className="text-sm font-semibold text-[#17384f]">
-                  {profile.name}
-                </h4>
-                <p className="text-[10px] text-slate-400 mt-1">
-                  {profile.role}
-                </p>
-                <button type="button" className="text-[10px] text-[#2586a3] mt-2 flex items-center gap-1">
-                  <Camera size={12} />
-                  Change profile photo
-                </button>
-              </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+              >
+                <LogOut size={14} />
+                <span>{loggingOut ? "Signing out..." : "Logout"}</span>
+              </button>
             </div>
 
             <div className="grid md:grid-cols-2 gap-5">

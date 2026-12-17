@@ -4,6 +4,14 @@ import {
   Navigate,
 } from "react-router-dom";
 
+// ================= AUTH =================
+
+import { ProtectedRoute } from "../features/auth/components/ProtectedRoute";
+import LoginPage from "../features/auth/pages/LoginPage";
+import ForgotPasswordPage from "../features/auth/pages/ForgotPasswordPage";
+import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage";
+import RolePortalPage from "../features/auth/pages/RolePortalPage";
+
 // ================= SUPER ADMIN =================
 
 import SuperAdminLayout from "../Components/Superadmin/SuperAdminLayout";
@@ -74,11 +82,41 @@ import StudentSettings from "../Components/Students/pages/Settings";
 
 const AllRoutes = createBrowserRouter([
 
+  // ================= AUTH =================
+
+  {
+    path: "/login",
+    element: <LoginPage />,
+  },
+
+  {
+    path: "/forgot-password",
+    element: <ForgotPasswordPage />,
+  },
+
+  {
+    path: "/reset-password",
+    element: <ResetPasswordPage />,
+  },
+
+  {
+    path: "/portal",
+    element: (
+      <ProtectedRoute>
+        <RolePortalPage />
+      </ProtectedRoute>
+    ),
+  },
+
   // ================= SUPER ADMIN =================
 
   {
     path: "/superadmin",
-    element: <SuperAdminLayout />,
+    element: (
+      <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
+        <SuperAdminLayout />
+      </ProtectedRoute>
+    ),
 
     children: [
       {
@@ -177,7 +215,11 @@ const AllRoutes = createBrowserRouter([
 
   {
     path: "/trainer",
-    element: <TrainerLayout />,
+    element: (
+      <ProtectedRoute allowedRoles={["TRAINER", "SUPER_ADMIN"]}>
+        <TrainerLayout />
+      </ProtectedRoute>
+    ),
 
     children: [
       {
@@ -365,12 +407,12 @@ const AllRoutes = createBrowserRouter([
 
   {
     path: "/",
-    element: <Navigate to="/superadmin/overview" replace />,
+    element: <Navigate to="/login" replace />,
   },
 
   {
     path: "/s",
-    element: <Navigate to="/superadmin/overview" replace />,
+    element: <Navigate to="/login" replace />,
   },
 
   // ================= 404 =================
