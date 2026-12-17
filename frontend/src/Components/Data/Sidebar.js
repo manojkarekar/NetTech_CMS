@@ -21,6 +21,12 @@ import {
   CalendarCheck,
   Building,
   Settings2,
+  ChartNoAxesCombined,
+  MessageCircleQuestion,
+  CalendarClock,
+  FolderOpen,
+  NotebookPen,
+  Star,
 } from "lucide-react";
 
 export const Dashboard = {
@@ -96,5 +102,28 @@ export const Dashboard = {
       { title: "Settings", icon: Settings, path: "/hr/settings" },
     ],
   },
+  
+  Trainer: {
+  role: "Trainer",
+
+  sidebar: [
+    { title: "Overview", icon: LayoutDashboard, path: "/trainer/overview" },
+    { title: "My Courses", icon: BookOpen, path: "/trainer/my-courses" },
+    { title: "My Batches", icon: Users, path: "/trainer/my-batches" },
+    { title: "My Students", icon: GraduationCap, path: "/trainer/my-students" },
+    { title: "Class Schedules", icon: CalendarDays, path: "/trainer/class-schedules" },
+    { title: "Attendance", icon: ClipboardCheck, path: "/trainer/attendance" },
+    { title: "Assignments", icon: FileText, path: "/trainer/assignments" },
+    { title: "Examinations", icon: NotebookPen, path: "/trainer/examinations" },
+    { title: "Academic Progress", icon: ChartNoAxesCombined, path: "/trainer/academic-progress" },
+    { title: "Study Materials", icon: FolderOpen, path: "/trainer/study-materials" },
+    { title: "Doubt Management", icon: MessageCircleQuestion, path: "/trainer/doubt-management" },
+    { title: "Student Feedback", icon: Star, path: "/trainer/student-feedback" },
+    { title: "Leave Requests", icon: CalendarClock, path: "/trainer/leave-requests" },
+    { title: "Reports", icon: BarChart3, path: "/trainer/reports" },
+    { title: "Notifications", icon: Bell, path: "/trainer/notifications", badge: 4 },
+    { title: "Settings", icon: Settings, path: "/trainer/settings" },
+  ],
+},
 
 };
