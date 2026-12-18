@@ -93,13 +93,13 @@ export const Dashboard = {
 
     sidebar: [
       { title: "Overview", icon: LayoutDashboard, path: "/hr/dashboard" },
-      { title: "Job Openings", icon: BriefcaseBusiness, path: "/hr/job-openings" },
-      { title: "Candidates", icon: UserSearch, path: "/hr/candidates" },
       { title: "Interviews", icon: CalendarCheck, path: "/hr/interviews" },
       { title: "Employees", icon: Users, path: "/hr/employees" },
-      { title: "Departments", icon: Building, path: "/hr/departments" },
       { title: "Employee Attendance", icon: ClipboardCheck, path: "/hr/attendance" },
+      { title: "Admission", icon: FileText, path: "/hr/admission" },
       { title: "Leave Management", icon: CalendarDays, path: "/hr/leave-management" },
+      { title: "Course and Enquiries", icon: BookOpen, path: "/hr/courseandenquire" },
+      { title: "Target and Performance", icon: TrendingUp, path: "/hr/targetandperformance" },
       { title: "Reports", icon: BarChart3, path: "/hr/reports" },
       { title: "Notifications", icon: Bell, path: "/hr/notifications", badge: 4 },
       { title: "Settings", icon: Settings, path: "/hr/settings" },

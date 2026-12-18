@@ -14,6 +14,7 @@ import RolePortalPage from "../features/auth/pages/RolePortalPage";
 
 // ================= SUPER ADMIN =================
 
+// ================= SUPER ADMIN =================
 import SuperAdminLayout from "../Components/Superadmin/SuperAdminLayout";
 
 import Overview from "../Components/Superadmin/pages/Overview";
@@ -78,7 +79,25 @@ import StudentNotifications from "../Components/Students/pages/Notification";
 import StudentSettings from "../Components/Students/pages/Settings";
 
 
-// ================= ALL ROUTES =================
+
+
+// ================= HR LAYOUT =================
+import HRLayout from "../Components/HR/HRLayout";
+
+// ================= HR PAGES =================
+import HRDashboard from "../Components/HR/pages/Dashboard";
+import HRAdmission from "../Components/HR/pages/Admission";
+import HRAttendance from "../Components/HR/pages/Attendance";
+import HRCourseenquires from "../Components/HR/pages/Courseenquires";
+import HREmployees from "../Components/HR/pages/Employees";
+import HRInterviews from "../Components/HR/pages/Interviews";
+import HRLeaveManagement from "../Components/HR/pages/LeaveManagement";
+import HRNotifications from "../Components/HR/pages/Notifications";
+import HRReports from "../Components/HR/pages/Reports";
+import HRSettings from "../Components/HR/pages/Settings";
+import HRTargetandPerformance from "../Components/HR/pages/TargetandPerformance";
+
+
 
 const AllRoutes = createBrowserRouter([
 
@@ -401,6 +420,75 @@ const AllRoutes = createBrowserRouter([
         element: <StudentSettings/>
       },
     ],
+  },
+
+  // ================= HR =================
+  {
+    path: "/hr",
+    element: <HRLayout />,
+    children: [
+
+      {
+        index: true,
+        element: <Navigate to="dashboard" replace />
+      },
+
+      {
+        path: "dashboard",
+        element: <HRDashboard />
+      },
+
+      {
+        path: "admission",
+        element: <HRAdmission />
+      },
+
+      {
+        path: "attendance",
+        element: <HRAttendance />
+      },
+
+      {
+        path: "courseandenquire",
+        element: <HRCourseenquires />
+      },
+
+      {
+        path: "employees",
+        element: <HREmployees />
+      },
+
+      {
+        path: "interviews",
+        element: <HRInterviews />
+      },
+
+      {
+        path: "leave-management",
+        element: <HRLeaveManagement />
+      },
+
+      {
+        path: "notifications",
+        element: <HRNotifications />
+      },
+
+      {
+        path: "reports",
+        element: <HRReports />
+      },
+
+      {
+        path: "settings",
+        element: <HRSettings />
+      },
+
+      {
+        path: "targetandperformance",
+        element: <HRTargetandPerformance />
+      }
+
+    ]
   },
 
   // ================= DEFAULT ROUTE =================
