@@ -1,11 +1,85 @@
 
 import {
   createBrowserRouter,
-  Navigate
+  Navigate,
 } from "react-router-dom";
+
+// ================= AUTH =================
+
+import { ProtectedRoute } from "../features/auth/components/ProtectedRoute";
+import LoginPage from "../features/auth/pages/LoginPage";
+import ForgotPasswordPage from "../features/auth/pages/ForgotPasswordPage";
+import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage";
+import RolePortalPage from "../features/auth/pages/RolePortalPage";
+
+// ================= SUPER ADMIN =================
 
 // ================= SUPER ADMIN =================
 import SuperAdminLayout from "../Components/Superadmin/SuperAdminLayout";
+
+import Overview from "../Components/Superadmin/pages/Overview";
+import BranchManagement from "../Components/Superadmin/pages/BranchManagement";
+import Students from "../Components/Superadmin/pages/Students";
+import Admissions from "../Components/Superadmin/pages/Admissions";
+import LeadsEnquiries from "../Components/Superadmin/pages/LeadsEnquiries";
+import Courses from "../Components/Superadmin/pages/Courses";
+import Batches from "../Components/Superadmin/pages/Batches";
+import Trainers from "../Components/Superadmin/pages/Trainers";
+import Attendance from "../Components/Superadmin/pages/Attendance";
+import AcademicProgress from "../Components/Superadmin/pages/AcademicProgress";
+import Examinations from "../Components/Superadmin/pages/Examinations";
+import HR from "../Components/Superadmin/pages/HR";
+import Employees from "../Components/Superadmin/pages/Employees";
+import Fees from "../Components/Superadmin/pages/Fees";
+import Reports from "../Components/Superadmin/pages/Reports";
+import Notifications from "../Components/Superadmin/pages/Notification";
+import Setting from "../Components/Superadmin/pages/Settings";
+
+// ================= TRAINER =================
+
+import TrainerLayout from "../Components/Trainer/TrainerLayout";
+
+import TrainerOverview from "../Components/Trainer/Pages/Overview";
+import MyCourses from "../Components/Trainer/Pages/Mycourses";
+import MyBatches from "../Components/Trainer/Pages/Mybatches";
+import MyStudents from "../Components/Trainer/Pages/Mystudents";
+import ClassSchedules from "../Components/Trainer/Pages/ClassSchedules";
+import TrainerAttendance from "../Components/Trainer/Pages/Attendance";
+import Assignments from "../Components/Trainer/Pages/Assignments";
+import TrainerExaminations from "../Components/Trainer/Pages/Examinations";
+import TrainerAcademicProgress from "../Components/Trainer/Pages/Academicprogress";
+import StudyMaterials from "../Components/Trainer/Pages/StudyMaterials";
+import DoubtManagement from "../Components/Trainer/Pages/DoubtManagement";
+import StudentFeedback from "../Components/Trainer/Pages/StudentFeedback";
+import LeaveRequests from "../Components/Trainer/Pages/LeaveRequests";
+import TrainerReports from "../Components/Trainer/Pages/Reports";
+import TrainerNotifications from "../Components/Trainer/Pages/Notifications";
+import TrainerSettings from "../Components/Trainer/Pages/Settings";
+
+
+// ================= STUDENTS =================
+
+import StudentsLayout from "../Components/Students/StudentsLayout";
+
+import StudentOverview from "../Components/Students/pages/Overview";
+import StundentProfile from "../Components/Students/pages/MyProfile";
+import StudentCourses from "../Components/Students/pages/MyCourses";
+import StudentBatches from "../Components/Students/pages/MyBatches";
+import StudentClassSchedule from "../Components/Students/pages/ClassSchedule";
+import StudentAttendance from "../Components/Students/pages/Attendance";
+import StudentAcademicProgress from "../Components/Students/pages/AcademicProgress";
+import StudentAssignments from "../Components/Students/pages/Assignments";
+import StudentExaminations from "../Components/Students/pages/Examinations";
+import StudentStudyMaterials from "../Components/Students/pages/StudyMaterials";
+import StudentDoubtManagement from "../Components/Students/pages/DoubtManagement";
+import StudentLeaveRequest from "../Components/Students/pages/LeaveRequests";
+import StudentFeesPayments from "../Components/Students/pages/FeesPayments";
+import StudentCertificates from "../Components/Students/pages/Certificate";
+import StudentNotifications from "../Components/Students/pages/Notification";
+import StudentSettings from "../Components/Students/pages/Settings";
+
+
+// ================= ALL ROUTES =================
 import SuperAdminDashboard from "../Components/Superadmin/pages/SuperAdminDashboard";
 
 // ================= HR LAYOUT =================
@@ -28,23 +102,325 @@ import TargetandPerformance from "../Components/HR/pages/TargetandPerformance";
 
 const AllRoutes = createBrowserRouter([
 
+  // ================= AUTH =================
+
+  {
+    path: "/login",
+    element: <LoginPage />,
+  },
+
+  {
+    path: "/forgot-password",
+    element: <ForgotPasswordPage />,
+  },
+
+  {
+    path: "/reset-password",
+    element: <ResetPasswordPage />,
+  },
+
+  {
+    path: "/portal",
+    element: (
+      <ProtectedRoute>
+        <RolePortalPage />
+      </ProtectedRoute>
+    ),
+  },
+
   // ================= SUPER ADMIN =================
+
   {
     path: "/superadmin",
-    element: <SuperAdminLayout />,
-    children: [
+    element: (
+      <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
+        <SuperAdminLayout />
+      </ProtectedRoute>
+    ),
 
+    children: [
       {
         index: true,
-        element: <Navigate to="dashboard" replace />
+        element: <Navigate to="overview" replace />,
       },
 
       {
-        path: "dashboard",
-        element: <SuperAdminDashboard />
-      }
+        path: "overview",
+        element: <Overview />,
+      },
 
-    ]
+      {
+        path: "branches",
+        element: <BranchManagement />,
+      },
+
+      {
+        path: "students",
+        element: <Students />,
+      },
+
+      {
+        path: "admissions",
+        element: <Admissions />,
+      },
+
+      {
+        path: "leadsenquiries",
+        element: <LeadsEnquiries />,
+      },
+
+      {
+        path: "courses",
+        element: <Courses />,
+      },
+
+      {
+        path: "batches",
+        element: <Batches />,
+      },
+
+      {
+        path: "trainers",
+        element: <Trainers />,
+      },
+
+      {
+        path: "attendance",
+        element: <Attendance />,
+      },
+
+      {
+        path: "academicprogress",
+        element: <AcademicProgress />,
+      },
+
+      {
+        path: "examinations",
+        element: <Examinations />,
+      },
+
+      {
+        path: "hr",
+        element: <HR />,
+      },
+
+      {
+        path: "employees",
+        element: <Employees />,
+      },
+
+      {
+        path: "fees",
+        element: <Fees />,
+      },
+
+      {
+        path: "reports",
+        element: <Reports />,
+      },
+
+      {
+        path: "notification",
+        element: <Notifications />,
+      },
+
+      {
+        path: "settings",
+        element: <Setting />,
+      },
+    ],
+  },
+
+  // ================= TRAINER =================
+
+  {
+    path: "/trainer",
+    element: (
+      <ProtectedRoute allowedRoles={["TRAINER", "SUPER_ADMIN"]}>
+        <TrainerLayout />
+      </ProtectedRoute>
+    ),
+
+    children: [
+      {
+        index: true,
+        element: <Navigate to="overview" replace />,
+      },
+
+      {
+        path: "overview",
+        element: <TrainerOverview />,
+      },
+
+      {
+        path: "my-courses",
+        element: <MyCourses />,
+      },
+
+      {
+        path: "my-batches",
+        element: <MyBatches />,
+      },
+
+      {
+        path: "my-students",
+        element: <MyStudents />,
+      },
+
+      {
+        path: "class-schedules",
+        element: <ClassSchedules />,
+      },
+
+      {
+        path: "attendance",
+        element: <TrainerAttendance />,
+      },
+
+      {
+        path: "assignments",
+        element: <Assignments />,
+      },
+
+      {
+        path: "examinations",
+        element: <TrainerExaminations />,
+      },
+
+      {
+        path: "academic-progress",
+        element: <TrainerAcademicProgress />,
+      },
+
+      {
+        path: "study-materials",
+        element: <StudyMaterials />,
+      },
+
+      {
+        path: "doubt-management",
+        element: <DoubtManagement />,
+      },
+
+      {
+        path: "student-feedback",
+        element: <StudentFeedback />,
+      },
+
+      {
+        path: "leave-requests",
+        element: <LeaveRequests />,
+      },
+
+      {
+        path: "reports",
+        element: <TrainerReports />,
+      },
+
+      {
+        path: "notifications",
+        element: <TrainerNotifications />,
+      },
+
+      {
+        path: "settings",
+        element: <TrainerSettings />,
+      },
+    ],
+  },
+
+  // ================= Students =================
+
+  {
+    path: "/student",
+    element: <StudentsLayout/>,
+
+    children: [
+      {
+        index: true,
+        element: <Navigate to ="overview" replace />
+      },
+
+      {
+        path: "overview",
+        element: <StudentOverview/>
+      },
+
+      {
+        path: "my-profile",
+        element: <StundentProfile/>
+      },
+
+      {
+        path: "my-courses",
+        element: <StudentCourses/>
+      },
+
+      {
+        path: "my-batches",
+        element: <StudentBatches/>
+      },
+
+      {
+        path: "class-schedules",
+        element: <StudentClassSchedule/>
+      },
+
+      {
+        path: "attendance",
+        element: <StudentAttendance/>
+      },
+
+      {
+        path: "academic-progress",
+        element: <StudentAcademicProgress/>
+      },
+
+      {
+        path: "assignments",
+        element: <StudentAssignments/>
+      },
+
+      {
+        path: "examinations",
+        element: <StudentExaminations/>
+      },
+
+      {
+        path: "study-materials",
+        element: <StudentStudyMaterials/>
+      },
+
+      {
+        path: "doubt-management",
+        element: <StudentDoubtManagement/>
+      },
+
+      {
+        path: "leave-requests",
+        element: <StudentLeaveRequest/>
+      },
+
+      {
+        path: "fees-payments",
+        element: <StudentFeesPayments/>
+      },
+
+      {
+        path: "certificate",
+        element: <StudentCertificates/>
+      },
+
+      {
+        path: "notifications",
+        element: <StudentNotifications/>
+      },
+
+      {
+        path: "settings",
+        element: <StudentSettings/>
+      },
+    ],
   },
 
   // ================= HR =================
@@ -117,20 +493,27 @@ const AllRoutes = createBrowserRouter([
   },
 
   // ================= DEFAULT ROUTE =================
+
   {
     path: "/",
-    element: <Navigate to="/superadmin/dashboard" replace />
+    element: <Navigate to="/login" replace />,
+  },
+
+  {
+    path: "/s",
+    element: <Navigate to="/login" replace />,
   },
 
   // ================= 404 =================
+
   {
     path: "*",
     element: (
       <div className="min-h-screen flex items-center justify-center text-2xl font-bold">
         404 - Page Not Found
       </div>
-    )
-  }
+    ),
+  },
 
 ]);
 

@@ -1,10 +1,23 @@
 
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Search,
   HelpCircle,
   Bell,
-  ChevronDown
+  ChevronDown,
+  LogOut,
 } from "lucide-react";
+import { useAuth } from "../../features/auth/context/AuthContext";
+
+function getInitials(nameOrEmail) {
+  if (!nameOrEmail) return "U";
+  const parts = nameOrEmail.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return nameOrEmail.slice(0, 2).toUpperCase();
+}
 
 // Reusable topbar for all dashboard roles.
 export const Topbar = ({
@@ -20,6 +33,37 @@ export const Topbar = ({
   notificationCount = 4,
   onSearch
 }) => {
+  const { user: authUser, logout } = useAuth();
+  const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const displayName = authUser?.full_name || authUser?.email || user.name;
+  const displayRole =
+    authUser?.roles?.[0]?.role_name ||
+    (authUser?.is_superuser ? "Super Administrator" : user.designation);
+  const displayInitials = authUser ? getInitials(displayName) : user.initials;
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   return (
     <header className="h-[70px] bg-white border-b border-slate-200 px-5 md:px-8 flex items-center justify-between shrink-0 sticky top-0 z-30">
@@ -92,29 +136,62 @@ export const Topbar = ({
         </button>
 
         {/* User Profile */}
-        <div className="flex items-center gap-2 cursor-pointer">
+        <div className="relative" ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="flex items-center gap-2 cursor-pointer text-left rounded-lg px-1.5 py-1 hover:bg-slate-50 transition"
+          >
 
-          <div className="w-9 h-9 bg-[#2586a3] rounded-lg flex items-center justify-center text-white text-xs font-bold">
-            {user.initials}
-          </div>
+            <div className="w-9 h-9 bg-[#2586a3] rounded-lg flex items-center justify-center text-white text-xs font-bold">
+              {displayInitials}
+            </div>
 
-          <div className="hidden md:block">
+            <div className="hidden md:block">
 
-            <h4 className="text-xs font-semibold text-slate-800">
-              {user.name}
-            </h4>
+              <h4 className="text-xs font-semibold text-slate-800">
+                {displayName}
+              </h4>
 
-            <p className="text-[10px] text-slate-400">
-              {user.designation}
-            </p>
+              <p className="text-[10px] text-slate-400">
+                {displayRole}
+              </p>
 
-          </div>
+            </div>
 
-          <ChevronDown
-            size={15}
-            className="text-slate-400 hidden md:block"
-          />
+            <ChevronDown
+              size={15}
+              className={`text-slate-400 hidden md:block transition-transform ${
+                menuOpen ? "rotate-180" : ""
+              }`}
+            />
 
+          </button>
+
+          {menuOpen && (
+            <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-2 z-50">
+              <div className="px-3.5 py-2 border-b border-slate-100">
+                <p className="text-xs font-semibold text-slate-800 truncate">
+                  {displayName}
+                </p>
+                {authUser?.email && (
+                  <p className="text-[11px] text-slate-400 truncate">
+                    {authUser.email}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="w-full mt-1 px-3.5 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50 flex items-center gap-2 transition cursor-pointer disabled:opacity-60"
+              >
+                <LogOut size={15} />
+                <span>{loggingOut ? "Signing out..." : "Sign Out"}</span>
+              </button>
+            </div>
+          )}
         </div>
 
       </div>

@@ -1,6 +1,17 @@
 
-import { NavLink } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
+import { useAuth } from "../../features/auth/context/AuthContext";
+
+function getInitials(nameOrEmail) {
+  if (!nameOrEmail) return "U";
+  const parts = nameOrEmail.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return nameOrEmail.slice(0, 2).toUpperCase();
+}
 
 export const Sidebar = ({
   menuItems = [],
@@ -12,6 +23,25 @@ export const Sidebar = ({
     branch: "Head Office"
   }
 }) => {
+  const { user: authUser, logout } = useAuth();
+  const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const displayName = authUser?.full_name || authUser?.email || user.name;
+  const displayBranch =
+    authUser?.branches?.[0]?.name ||
+    (authUser?.is_superuser ? "All Branches" : user.branch || role);
+  const displayInitials = authUser ? getInitials(displayName) : user.initials;
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   return (
     <aside className="w-[250px] h-screen bg-[#102f43] text-white flex flex-col shrink-0">
@@ -99,25 +129,31 @@ export const Sidebar = ({
         <div className="flex items-center gap-3">
 
           <div className="w-9 h-9 rounded-lg bg-[#2586a3] flex items-center justify-center text-xs font-bold shrink-0">
-            {user.initials}
+            {displayInitials}
           </div>
 
           <div className="flex-1 min-w-0">
 
             <h4 className="text-sm font-semibold truncate">
-              {user.name}
+              {displayName}
             </h4>
 
             <p className="text-[10px] text-slate-400 truncate">
-              {user.branch || role}
+              {displayBranch}
             </p>
 
           </div>
 
-          <ChevronRight
-            size={17}
-            className="text-slate-400 shrink-0"
-          />
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            title="Sign Out"
+            aria-label="Sign Out"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer disabled:opacity-60 shrink-0"
+          >
+            <LogOut size={16} />
+          </button>
 
         </div>
 
