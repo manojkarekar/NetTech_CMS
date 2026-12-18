@@ -79,24 +79,23 @@ import StudentNotifications from "../Components/Students/pages/Notification";
 import StudentSettings from "../Components/Students/pages/Settings";
 
 
-// ================= ALL ROUTES =================
-import SuperAdminDashboard from "../Components/Superadmin/pages/SuperAdminDashboard";
+
 
 // ================= HR LAYOUT =================
 import HRLayout from "../Components/HR/HRLayout";
 
 // ================= HR PAGES =================
 import HRDashboard from "../Components/HR/pages/Dashboard";
-import Admission from "../Components/HR/pages/Admission";
-import Attendance from "../Components/HR/pages/Attendance";
-import Courseenquires from "../Components/HR/pages/Courseenquires";
-import Employees from "../Components/HR/pages/Employees";
-import Interviews from "../Components/HR/pages/Interviews";
-import LeaveManagement from "../Components/HR/pages/LeaveManagement";
-import Notifications from "../Components/HR/pages/Notifications";
-import Reports from "../Components/HR/pages/Reports";
-import Settings from "../Components/HR/pages/Settings";
-import TargetandPerformance from "../Components/HR/pages/TargetandPerformance";
+import HRAdmission from "../Components/HR/pages/Admission";
+import HRAttendance from "../Components/HR/pages/Attendance";
+import HRCourseenquires from "../Components/HR/pages/Courseenquires";
+import HREmployees from "../Components/HR/pages/Employees";
+import HRInterviews from "../Components/HR/pages/Interviews";
+import HRLeaveManagement from "../Components/HR/pages/LeaveManagement";
+import HRNotifications from "../Components/HR/pages/Notifications";
+import HRReports from "../Components/HR/pages/Reports";
+import HRSettings from "../Components/HR/pages/Settings";
+import HRTargetandPerformance from "../Components/HR/pages/TargetandPerformance";
 
 
 
@@ -441,52 +440,52 @@ const AllRoutes = createBrowserRouter([
 
       {
         path: "admission",
-        element: <Admission />
+        element: <HRAdmission />
       },
 
       {
         path: "attendance",
-        element: <Attendance />
+        element: <HRAttendance />
       },
 
       {
         path: "courseandenquire",
-        element: <Courseenquires />
+        element: <HRCourseenquires />
       },
 
       {
         path: "employees",
-        element: <Employees />
+        element: <HREmployees />
       },
 
       {
         path: "interviews",
-        element: <Interviews />
+        element: <HRInterviews />
       },
 
       {
         path: "leave-management",
-        element: <LeaveManagement />
+        element: <HRLeaveManagement />
       },
 
       {
         path: "notifications",
-        element: <Notifications />
+        element: <HRNotifications />
       },
 
       {
         path: "reports",
-        element: <Reports />
+        element: <HRReports />
       },
 
       {
         path: "settings",
-        element: <Settings />
+        element: <HRSettings />
       },
 
       {
         path: "targetandperformance",
-        element: <TargetandPerformance />
+        element: <HRTargetandPerformance />
       }
 
     ]
