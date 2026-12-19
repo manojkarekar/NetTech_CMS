@@ -1,17 +1,21 @@
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import update_last_login
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
-from django.core.mail import send_mail
 from django.db.models import Q
-from django.utils.encoding import force_bytes, force_str
-from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from backend.apps.accounts.services import get_active_branch_roles
+from backend.apps.accounts.models import Role
+from backend.apps.accounts.services import (
+    get_active_branch_roles,
+    provision_user_with_role,
+    send_forgot_password_email,
+)
+from backend.apps.branches.models import Branch
 
 User = get_user_model()
 
@@ -138,24 +142,7 @@ class ForgotPasswordSerializer(serializers.Serializer):
         user = User.objects.filter(email__iexact=email, is_active=True).first()
         if not user:
             return
-
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = default_token_generator.make_token(user)
-        frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:5173").rstrip("/")
-        reset_link = f"{frontend_url}/reset-password?uid={uid}&token={token}"
-
-        send_mail(
-            subject="Nettech India CMS - Password Reset Request",
-            message=(
-                f"Hello {user.full_name or user.email},\n\n"
-                "We received a request to reset your Nettech India CMS password.\n"
-                f"Click the link below to set a new password:\n\n{reset_link}\n\n"
-                "If you did not request this, you can safely ignore this email."
-            ),
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@nettechindia.in"),
-            recipient_list=[user.email],
-            fail_silently=False,
-        )
+        send_forgot_password_email(user)
 
 
 class ResetPasswordSerializer(serializers.Serializer):
@@ -182,3 +169,53 @@ class ResetPasswordSerializer(serializers.Serializer):
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password"])
         return user
+
+
+class ProvisionUserSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    full_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    role_code = serializers.ChoiceField(choices=Role.Code.choices)
+    branch_id = serializers.IntegerField(required=False, allow_null=True)
+    password = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=True,
+        trim_whitespace=False,
+    )
+
+    def validate(self, attrs):
+        role_code = attrs["role_code"]
+        branch_id = attrs.get("branch_id")
+
+        if role_code != Role.Code.SUPER_ADMIN and not branch_id:
+            raise serializers.ValidationError(
+                {"branch_id": "A branch is required for this role."}
+            )
+
+        branch = None
+        if branch_id is not None:
+            branch = Branch.objects.filter(pk=branch_id).first()
+            if not branch:
+                raise serializers.ValidationError({"branch_id": "Branch not found."})
+
+        attrs["branch"] = branch
+        return attrs
+
+    def create(self, validated_data):
+        user, assignment, default_password, is_new_user = provision_user_with_role(
+            email=validated_data["email"],
+            full_name=validated_data.get("full_name", ""),
+            phone=validated_data.get("phone", ""),
+            role_code=validated_data["role_code"],
+            branch=validated_data.get("branch"),
+            password=validated_data.get("password") or None,
+            send_email=True,
+        )
+        return {
+            "user": UserMeSerializer(user).data,
+            "assigned_role": assignment.role.code,
+            "branch_id": assignment.branch_id,
+            "is_new_user": is_new_user,
+            "default_password_sent": bool(default_password),
+        }

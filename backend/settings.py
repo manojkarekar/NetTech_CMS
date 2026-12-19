@@ -33,8 +33,8 @@ def _load_env_file(env_path: Path) -> None:
             os.environ.setdefault(key, value)
 
 
+_load_env_file(Path(__file__).resolve().parent / ".env")
 _load_env_file(BASE_DIR / ".env")
-_load_env_file(BASE_DIR.parent / ".env")
 
 
 # Quick-start development settings - unsuitable for production
@@ -190,8 +190,11 @@ _default_email_backend = (
     else 'django.core.mail.backends.console.EmailBackend'
 )
 EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', _default_email_backend)
-DEFAULT_FROM_EMAIL = os.environ.get(
-    'DEFAULT_FROM_EMAIL',
-    EMAIL_HOST_USER or 'noreply@nettechindia.in',
-)
+_raw_from_email = os.environ.get('DEFAULT_FROM_EMAIL', '').strip()
+if not _raw_from_email or (
+    EMAIL_HOST_USER and _raw_from_email == 'noreply@nettechindia.in'
+):
+    DEFAULT_FROM_EMAIL = f'Nettech India CMS <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'noreply@nettechindia.in'
+else:
+    DEFAULT_FROM_EMAIL = _raw_from_email
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:5173')

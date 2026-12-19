@@ -7,6 +7,7 @@ from backend.apps.accounts.views import (
     MeView,
     RefreshView,
     ResetPasswordView,
+    UserProvisionView,
 )
 
 urlpatterns = [
@@ -16,4 +17,5 @@ urlpatterns = [
     path("me/", MeView.as_view(), name="auth-me"),
     path("forgot-password/", ForgotPasswordView.as_view(), name="auth-forgot-password"),
     path("reset-password/", ResetPasswordView.as_view(), name="auth-reset-password"),
+    path("users/", UserProvisionView.as_view(), name="auth-users"),
 ]

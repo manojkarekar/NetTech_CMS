@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -12,7 +12,14 @@ import {
   Pencil,
   Trash2,
   X,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
+import {
+  listBranchesRequest,
+  listUsersByRoleRequest,
+  provisionUserRequest,
+} from "../../../features/auth/api/authApi";
 
 // ================= SAMPLE STUDENT DATA =================
 
@@ -351,6 +358,7 @@ function StudentModal({
   onClose,
   onSave,
   editingStudent,
+  branchOptions,
 }) {
   const [form, setForm] = useState(emptyForm);
 
@@ -477,14 +485,17 @@ function StudentModal({
                 onChange={handleChange}
                 className={inputClass}
               >
-                {[
-                  "Thane",
-                  "Andheri",
-                  "Borivali",
-                  "Dadar",
-                  "Navi Mumbai",
-                  "Panvel",
-                ].map((branch) => (
+                {(branchOptions && branchOptions.length > 0
+                  ? branchOptions.map((b) => b.name)
+                  : [
+                      "Thane",
+                      "Andheri",
+                      "Borivali",
+                      "Dadar",
+                      "Navi Mumbai",
+                      "Panvel",
+                    ]
+                ).map((branch) => (
                   <option key={branch} value={branch}>
                     {branch}
                   </option>
@@ -618,7 +629,9 @@ function StatusBadge({ value, type }) {
 // ================= MAIN STUDENTS COMPONENT =================
 
 function Students() {
-  const [students, setStudents] = useState(initialStudents);
+  const [students, setStudents] = useState([]);
+  const [apiBranches, setApiBranches] = useState([]);
+  const [feedback, setFeedback] = useState({ type: "", message: "" });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [feeFilter, setFeeFilter] = useState("All");
@@ -630,6 +643,34 @@ function Students() {
   const [activeMenu, setActiveMenu] = useState(null);
 
   const itemsPerPage = 7;
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([listBranchesRequest(), listUsersByRoleRequest(["STUDENT"])])
+      .then(([branchList, studentUsers]) => {
+        if (!active) return;
+        if (Array.isArray(branchList)) setApiBranches(branchList);
+        setStudents(
+          studentUsers.map((u) => ({
+            id: u.id,
+            studentId: `STU-${u.id}`,
+            name: u.full_name || u.email,
+            email: u.email,
+            phone: u.phone || "—",
+            branch: u.roles?.[0]?.branch_name || "Unassigned",
+            course: "—",
+            batch: "—",
+            admissionDate: "—",
+            feeStatus: "Pending",
+            status: u.is_active ? "Active" : "Inactive",
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // ================= SEARCH AND FILTER =================
 
@@ -683,7 +724,9 @@ function Students() {
     setEditingStudent(null);
   };
 
-  const handleSaveStudent = (form) => {
+  const handleSaveStudent = async (form) => {
+    setFeedback({ type: "", message: "" });
+
     if (editingStudent) {
       setStudents((prev) =>
         prev.map((student) =>
@@ -692,23 +735,58 @@ function Students() {
             : student
         )
       );
-    } else {
-      const newStudent = {
-        ...form,
-        id: Date.now(),
-        admissionDate: form.admissionDate
-          ? new Date(form.admissionDate).toLocaleDateString("en-GB", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })
-          : "Not set",
-      };
-
-      setStudents((prev) => [newStudent, ...prev]);
-      setCurrentPage(1);
+      closeModal();
+      return;
     }
 
+    const matchedBranch =
+      apiBranches.find(
+        (b) => b.name.toLowerCase() === (form.branch || "").toLowerCase()
+      ) || apiBranches[0];
+
+    if (matchedBranch && form.email) {
+      try {
+        await provisionUserRequest({
+          email: form.email.trim(),
+          full_name: form.name.trim(),
+          phone: (form.phone || "").trim(),
+          role_code: "STUDENT",
+          branch_id: matchedBranch.id,
+        });
+        setFeedback({
+          type: "success",
+          message: `Student "${form.name}" added and welcome email sent to ${form.email} (default password: student@123).`,
+        });
+      } catch (err) {
+        setFeedback({
+          type: "error",
+          message:
+            err.message ||
+            "Student added to list, but could not send welcome email.",
+        });
+      }
+    } else if (form.email) {
+      setFeedback({
+        type: "error",
+        message:
+          "No branch found in database yet. Create a branch in Branch Management first so student login & email can be sent.",
+      });
+    }
+
+    const newStudent = {
+      ...form,
+      id: Date.now(),
+      admissionDate: form.admissionDate
+        ? new Date(form.admissionDate).toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
+        : "Not set",
+    };
+
+    setStudents((prev) => [newStudent, ...prev]);
+    setCurrentPage(1);
     closeModal();
   };
 
@@ -825,6 +903,32 @@ function Students() {
             Add Student
           </button>
         </div>
+
+        {feedback.message && (
+          <div
+            className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+              feedback.type === "error"
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {feedback.type === "error" ? (
+                <AlertCircle size={16} />
+              ) : (
+                <CheckCircle2 size={16} />
+              )}
+              <span>{feedback.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFeedback({ type: "", message: "" })}
+              className="text-current opacity-70 hover:opacity-100"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
         {/* STUDENT TABLE */}
         <div className="overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -1108,6 +1212,7 @@ function Students() {
         onClose={closeModal}
         onSave={handleSaveStudent}
         editingStudent={editingStudent}
+        branchOptions={apiBranches}
       />
 
       {/* VIEW STUDENT MODAL */}

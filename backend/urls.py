@@ -23,5 +23,6 @@ urlpatterns = [
     path('', api_home, name='api-home'),
     path('api/v1/', api_home, name='api-v1-home'),
     path('api/v1/auth/', include('backend.apps.accounts.urls')),
+    path('api/v1/branches/', include('backend.apps.branches.urls')),
     path('admin/', admin.site.urls),
 ]

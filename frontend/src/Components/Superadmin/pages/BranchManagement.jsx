@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -12,77 +12,24 @@ import {
   Trash2,
   Eye,
   X,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
+import {
+  createBranchRequest,
+  deleteBranchRequest,
+  listBranchesRequest,
+  updateBranchRequest,
+} from "../../../features/auth/api/authApi";
 
-// ================= SAMPLE DATA =================
-
-const initialBranches = [
-  {
-    id: 1,
-    name: "Thane",
-    code: "THN",
-    manager: "Rajesh Patil",
-    students: 624,
-    employees: 48,
-    revenue: 1251000,
-    status: "Active",
-  },
-  {
-    id: 2,
-    name: "Andheri",
-    code: "AND",
-    manager: "Priya Shah",
-    students: 512,
-    employees: 38,
-    revenue: 982700,
-    status: "Active",
-  },
-  {
-    id: 3,
-    name: "Borivali",
-    code: "BOR",
-    manager: "Amit Deshmukh",
-    students: 438,
-    employees: 32,
-    revenue: 768200,
-    status: "Active",
-  },
-  {
-    id: 4,
-    name: "Dadar",
-    code: "DDR",
-    manager: "Neha Kulkarni",
-    students: 386,
-    employees: 29,
-    revenue: 657000,
-    status: "Active",
-  },
-  {
-    id: 5,
-    name: "Navi Mumbai",
-    code: "NVM",
-    manager: "Vikram Rao",
-    students: 318,
-    employees: 24,
-    revenue: 593000,
-    status: "Active",
-  },
-  {
-    id: 6,
-    name: "Panvel",
-    code: "PNV",
-    manager: "Smita Naik",
-    students: 206,
-    employees: 15,
-    revenue: 608100,
-    status: "Active",
-  },
-];
+// ================= FORM DEFAULTS =================
 
 const emptyForm = {
   name: "",
   code: "",
   manager: "",
+  managerEmail: "",
+  managerPhone: "",
   students: 0,
   employees: 0,
   revenue: 0,
@@ -99,7 +46,7 @@ const formatCurrency = (amount) =>
 // ================= MAIN COMPONENT =================
 
 function BranchManagement() {
-  const [branches, setBranches] = useState(initialBranches);
+  const [branches, setBranches] = useState([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
@@ -108,8 +55,35 @@ function BranchManagement() {
   const [editingBranch, setEditingBranch] = useState(null);
   const [viewBranch, setViewBranch] = useState(null);
   const [activeMenu, setActiveMenu] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState({ type: "", message: "" });
 
   const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    let active = true;
+    listBranchesRequest()
+      .then((apiBranches) => {
+        if (!active || !Array.isArray(apiBranches)) return;
+        const mapped = apiBranches.map((b) => ({
+          id: b.id,
+          name: b.name,
+          code: b.code,
+          manager: b.manager || "Unassigned",
+          managerEmail: b.manager_email_display || "",
+          students: 0,
+          employees: 0,
+          revenue: 0,
+          status: b.status === "INACTIVE" ? "Inactive" : "Active",
+          isApi: true,
+        }));
+        setBranches(mapped);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const itemsPerPage = 6;
 
@@ -151,7 +125,12 @@ function BranchManagement() {
 
   const openEditModal = (branch) => {
     setEditingBranch(branch);
-    setForm({ ...branch });
+    setForm({
+      ...emptyForm,
+      ...branch,
+      managerEmail: branch.managerEmail || "",
+      managerPhone: branch.managerPhone || "",
+    });
     setShowModal(true);
     setActiveMenu(null);
   };
@@ -176,38 +155,96 @@ function BranchManagement() {
 
   // ================= ADD / UPDATE BRANCH =================
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setFeedback({ type: "", message: "" });
+    setSubmitting(true);
 
-    if (editingBranch) {
-      setBranches((prev) =>
-        prev.map((branch) =>
-          branch.id === editingBranch.id
-            ? { ...branch, ...form }
-            : branch
-        )
-      );
-    } else {
-      const newBranch = {
-        ...form,
-        id: Date.now(),
-      };
+    const payload = {
+      name: form.name.trim(),
+      code: form.code.trim().toUpperCase(),
+      status: form.status === "Inactive" ? "INACTIVE" : "ACTIVE",
+      manager_name: form.manager.trim(),
+      manager_email: form.managerEmail.trim(),
+      manager_phone: form.managerPhone.trim(),
+    };
 
-      setBranches((prev) => [...prev, newBranch]);
-      setCurrentPage(1);
+    try {
+      if (editingBranch) {
+        if (editingBranch.isApi) {
+          const updated = await updateBranchRequest(editingBranch.id, payload);
+          setBranches((prev) =>
+            prev.map((branch) =>
+              branch.id === editingBranch.id
+                ? {
+                    ...branch,
+                    ...form,
+                    code: updated.code,
+                    manager: updated.manager || form.manager,
+                    managerEmail: updated.manager_email_display || form.managerEmail,
+                  }
+                : branch
+            )
+          );
+        } else {
+          setBranches((prev) =>
+            prev.map((branch) =>
+              branch.id === editingBranch.id ? { ...branch, ...form } : branch
+            )
+          );
+        }
+        setFeedback({ type: "success", message: `Branch "${payload.name}" updated.` });
+      } else {
+        const created = await createBranchRequest(payload);
+        const newBranch = {
+          ...form,
+          id: created.id,
+          code: created.code,
+          manager: created.manager || form.manager,
+          managerEmail: created.manager_email_display || form.managerEmail,
+          isApi: true,
+        };
+        setBranches((prev) => {
+          const withoutSample = prev.some((b) => b.isApi) ? prev : [];
+          return [newBranch, ...withoutSample];
+        });
+        setCurrentPage(1);
+        setFeedback({
+          type: "success",
+          message: payload.manager_email
+            ? `Branch "${created.name}" created and welcome email sent to ${payload.manager_email} (default password: manager@123).`
+            : `Branch "${created.name}" created.`,
+        });
+      }
+      closeModal();
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message: err.message || "Could not save branch. Please check your inputs.",
+      });
+    } finally {
+      setSubmitting(false);
     }
-
-    closeModal();
   };
 
   // ================= DELETE BRANCH =================
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this branch?"
     );
 
     if (!confirmed) return;
+
+    const target = branches.find((b) => b.id === id);
+    if (target?.isApi) {
+      try {
+        await deleteBranchRequest(id);
+      } catch (err) {
+        setFeedback({ type: "error", message: err.message || "Failed to delete branch." });
+        return;
+      }
+    }
 
     setBranches((prev) =>
       prev.filter((branch) => branch.id !== id)
@@ -308,6 +345,32 @@ function BranchManagement() {
             Add New Branch
           </button>
         </div>
+
+        {feedback.message && (
+          <div
+            className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+              feedback.type === "error"
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {feedback.type === "error" ? (
+                <AlertCircle size={16} />
+              ) : (
+                <CheckCircle2 size={16} />
+              )}
+              <span>{feedback.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFeedback({ type: "", message: "" })}
+              className="text-current opacity-70 hover:opacity-100"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
         {/* BRANCH TABLE CONTAINER */}
         <div className="overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -634,6 +697,35 @@ function BranchManagement() {
 
                 <div>
                   <label className="text-xs font-semibold text-slate-700">
+                    Manager Email *
+                  </label>
+                  <input
+                    type="email"
+                    name="managerEmail"
+                    value={form.managerEmail}
+                    onChange={handleInputChange}
+                    placeholder="manager@nettechindia.in"
+                    className={inputClass + " mt-1.5"}
+                    required={!editingBranch}
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Manager Phone
+                  </label>
+                  <input
+                    type="tel"
+                    name="managerPhone"
+                    value={form.managerPhone}
+                    onChange={handleInputChange}
+                    placeholder="+91 98765 43210"
+                    className={inputClass + " mt-1.5"}
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-700">
                     Total Students
                   </label>
                   <input
@@ -701,9 +793,14 @@ function BranchManagement() {
 
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#217C91] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A]"
+                  disabled={submitting}
+                  className="rounded-lg bg-[#217C91] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A] disabled:opacity-60"
                 >
-                  {editingBranch ? "Save Changes" : "Create Branch"}
+                  {submitting
+                    ? "Saving..."
+                    : editingBranch
+                    ? "Save Changes"
+                    : "Create Branch"}
                 </button>
               </div>
             </form>

@@ -143,3 +143,107 @@ export async function resetPasswordRequest({ uid, token, newPassword }) {
     auth: false,
   });
 }
+
+export async function listBranchesRequest() {
+  return apiRequest("/branches/", { method: "GET", auth: true });
+}
+
+export async function createBranchRequest(payload) {
+  return apiRequest("/branches/", {
+    method: "POST",
+    body: payload,
+    auth: true,
+  });
+}
+
+export async function updateBranchRequest(id, payload) {
+  return apiRequest(`/branches/${id}/`, {
+    method: "PATCH",
+    body: payload,
+    auth: true,
+  });
+}
+
+export async function deleteBranchRequest(id) {
+  return apiRequest(`/branches/${id}/`, {
+    method: "DELETE",
+    auth: true,
+  });
+}
+
+export async function listUsersRequest() {
+  return apiRequest("/auth/users/", { method: "GET", auth: true });
+}
+
+export async function listUsersByRoleRequest(roleCodes = []) {
+  const users = await listUsersRequest();
+  if (!Array.isArray(users)) return [];
+  if (!roleCodes || roleCodes.length === 0) return users;
+  return users.filter((u) =>
+    (u.roles || []).some((r) => roleCodes.includes(r.role_code))
+  );
+}
+
+export async function provisionUserRequest(payload) {
+  return apiRequest("/auth/users/", {
+    method: "POST",
+    body: payload,
+    auth: true,
+  });
+}
+
+const DEFAULT_PASSWORDS_BY_ROLE = {
+  SUPER_ADMIN: "admin@123",
+  BRANCH_MANAGER: "manager@123",
+  HR: "hr@123",
+  SALES: "sales@123",
+  TRAINER: "trainer@123",
+  STUDENT: "student@123",
+  EMPLOYEE: "employee@123",
+};
+
+export async function provisionRoleForBranch({
+  branches = [],
+  branchName = "",
+  email = "",
+  fullName = "",
+  phone = "",
+  roleCode,
+}) {
+  const cleanEmail = email.trim();
+  if (!cleanEmail) {
+    return { ok: false, message: "Email is required to send welcome credentials." };
+  }
+
+  const matchedBranch =
+    branches.find((b) => b.name.toLowerCase() === branchName.trim().toLowerCase()) ||
+    branches[0];
+
+  if (roleCode !== "SUPER_ADMIN" && !matchedBranch) {
+    return {
+      ok: false,
+      message:
+        "No branch found in database yet. Create a branch in Branch Management first so login & welcome email can be sent.",
+    };
+  }
+
+  const res = await provisionUserRequest({
+    email: cleanEmail,
+    full_name: fullName.trim(),
+    phone: phone.trim(),
+    role_code: roleCode,
+    branch_id: roleCode === "SUPER_ADMIN" ? null : matchedBranch.id,
+  });
+
+  const defaultPwd = DEFAULT_PASSWORDS_BY_ROLE[roleCode] || "nettech@123";
+  if (res.is_new_user) {
+    return {
+      ok: true,
+      message: `Account created for "${fullName || cleanEmail}" and welcome email sent to ${cleanEmail} (default password: ${defaultPwd}).`,
+    };
+  }
+  return {
+    ok: true,
+    message: `Assigned ${roleCode} role to existing account ${cleanEmail} and sent email (existing password kept; or use Create New Password link in email).`,
+  };
+}
