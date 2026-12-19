@@ -30,6 +30,7 @@ import {
   User,
   Wallet,
   Certificate,
+  MessageSquare,
 } from "lucide-react";
 
 export const Dashboard = {
@@ -148,6 +149,26 @@ export const Dashboard = {
     { title: "Certificate", icon: Certificate, path: "/student/certificate"},
     { title: "Notifications", icon: Bell, path: "/student/notifications", badge: 4 },
     { title: "Settings", icon: Settings, path: "/student/settings" },
+  ],
+},
+Counsellor: {
+  role: "Counsellor",
+
+  sidebar: [
+    { title: "Overview", icon: LayoutDashboard, path: "/counsellor/overview" },
+    { title: "My Leads", icon: BriefcaseBusiness, path: "/counsellor/my-leads" },
+    { title: "All Enquiries", icon: UserSearch, path: "/counsellor/all-enquiries" },
+    { title: "Follow-ups", icon: CalendarCheck, path: "/counsellor/follow-ups" },
+    { title: "Counselling Sessions", icon: Users, path: "/counsellor/counselling-sessions" },
+    { title: "Admissions", icon: Building, path: "/counsellor/admissions" },
+    { title: "Student Applications", icon: ClipboardCheck, path: "/counsellor/student-applications" },
+    { title: "Course Enquiries", icon: BookOpen, path: "/counsellor/course-enquiries" },
+    { title: "Tasks & Reminders", icon: CalendarClock, path: "/counsellor/tasks-reminders" },
+    { title: "Communication History", icon: MessageSquare, path: "/counsellor/communication-history" },
+    { title: "Targets & Performance", icon: TrendingUp, path: "/counsellor/targets-performance" },
+    { title: "Reports", icon: BarChart3, path: "/counsellor/reports" },
+    { title: "Notifications", icon: Bell, path: "/counsellor/notifications", badge: 4 },
+    { title: "Settings", icon: Settings, path: "/counsellor/settings" },
   ],
 },
 
