@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -15,18 +15,14 @@ import {
   Pencil,
   Trash2,
   X,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
-
-// ================= SAMPLE DATA =================
-
-const initialHRManagers = [
-  { id: 1, employee: "Siddhi Naik", department: "Human Resources", branch: "Thane", designation: "HR Manager", attendance: "Present", status: "Active" },
-  { id: 2, employee: "Om Jadhav", department: "Human Resources", branch: "Andheri", designation: "HR Manager", attendance: "Present", status: "Active" },
-  { id: 3, employee: "Tara Menon", department: "Human Resources", branch: "Borivali", designation: "HR Manager", attendance: "Present", status: "Active" },
-  { id: 4, employee: "Ravi Soni", department: "Human Resources", branch: "Dadar", designation: "HR Manager", attendance: "Present", status: "Active" },
-  { id: 5, employee: "Yash Sawant", department: "Human Resources", branch: "Navi Mumbai", designation: "HR Manager", attendance: "On Leave", status: "Active" },
-  { id: 6, employee: "Aditi Shah", department: "Human Resources", branch: "Panvel", designation: "HR Manager", attendance: "Present", status: "Active" },
-];
+import {
+  listBranchesRequest,
+  listUsersByRoleRequest,
+  provisionRoleForBranch,
+} from "../../../features/auth/api/authApi";
 
 const branches = [
   "Thane",
@@ -39,6 +35,7 @@ const branches = [
 
 const emptyForm = {
   employee: "",
+  email: "",
   department: "Human Resources",
   branch: "Thane",
   designation: "HR Manager",
@@ -64,10 +61,18 @@ function StatusBadge({ status }) {
 
 // ================= ADD / EDIT MODAL =================
 
-function HRManagerModal({ show, onClose, onSave, editingManager }) {
+function HRManagerModal({ show, onClose, onSave, editingManager, branchOptions }) {
   const [form, setForm] = useState(emptyForm);
 
-  useState(() => {});
+  useEffect(() => {
+    if (show && !editingManager && branchOptions?.length > 0) {
+      setForm((prev) =>
+        branchOptions.some((b) => b.name === prev.branch)
+          ? prev
+          : { ...prev, branch: branchOptions[0].name }
+      );
+    }
+  }, [show, editingManager, branchOptions]);
 
   if (!show) return null;
 
@@ -108,18 +113,35 @@ function HRManagerModal({ show, onClose, onSave, editingManager }) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
-          <div>
-            <label className="text-xs font-semibold text-slate-700">
-              Employee Name *
-            </label>
-            <input
-              name="employee"
-              defaultValue={editingManager?.employee || ""}
-              onChange={handleChange}
-              placeholder="Enter employee name"
-              className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#27899F]"
-              required
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">
+                Employee Name *
+              </label>
+              <input
+                name="employee"
+                defaultValue={editingManager?.employee || ""}
+                onChange={handleChange}
+                placeholder="Enter employee name"
+                className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#27899F]"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">
+                Email Address *
+              </label>
+              <input
+                type="email"
+                name="email"
+                defaultValue={editingManager?.email || ""}
+                onChange={handleChange}
+                placeholder="hr@nettechindia.in"
+                className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#27899F]"
+                required={!editingManager}
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -145,11 +167,14 @@ function HRManagerModal({ show, onClose, onSave, editingManager }) {
               </label>
               <select
                 name="branch"
-                defaultValue={editingManager?.branch || "Thane"}
+                value={form.branch}
                 onChange={handleChange}
                 className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none"
               >
-                {branches.map((branch) => (
+                {(branchOptions && branchOptions.length > 0
+                  ? branchOptions.map((b) => b.name)
+                  : branches
+                ).map((branch) => (
                   <option key={branch}>{branch}</option>
                 ))}
               </select>
@@ -229,7 +254,9 @@ function HRManagerModal({ show, onClose, onSave, editingManager }) {
 // ================= MAIN COMPONENT =================
 
 function HR() {
-  const [managers, setManagers] = useState(initialHRManagers);
+  const [managers, setManagers] = useState([]);
+  const [apiBranches, setApiBranches] = useState([]);
+  const [feedback, setFeedback] = useState({ type: "", message: "" });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [branchFilter, setBranchFilter] = useState("All");
@@ -242,6 +269,31 @@ function HR() {
   const [activeMenu, setActiveMenu] = useState(null);
 
   const itemsPerPage = 7;
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([listBranchesRequest(), listUsersByRoleRequest(["HR"])])
+      .then(([branchList, hrUsers]) => {
+        if (!active) return;
+        if (Array.isArray(branchList)) setApiBranches(branchList);
+        setManagers(
+          hrUsers.map((u) => ({
+            id: u.id,
+            employee: u.full_name || u.email,
+            email: u.email,
+            department: "Human Resources",
+            branch: u.roles?.[0]?.branch_name || "Unassigned",
+            designation: u.roles?.[0]?.role_name || "HR Manager",
+            attendance: "Present",
+            status: u.is_active ? "Active" : "Inactive",
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // SEARCH, FILTER AND SORT
 
@@ -308,7 +360,9 @@ function HR() {
     setViewManager(null);
   };
 
-  const handleSave = (form) => {
+  const handleSave = async (form) => {
+    setFeedback({ type: "", message: "" });
+
     if (editingManager) {
       setManagers((prev) =>
         prev.map((manager) =>
@@ -317,14 +371,32 @@ function HR() {
             : manager
         )
       );
-    } else {
-      setManagers((prev) => [
-        ...prev,
-        { ...form, id: Date.now() },
-      ]);
-      setCurrentPage(1);
+      setShowModal(false);
+      setEditingManager(null);
+      return;
     }
 
+    try {
+      const res = await provisionRoleForBranch({
+        branches: apiBranches,
+        branchName: form.branch,
+        email: form.email,
+        fullName: form.employee,
+        roleCode: "HR",
+      });
+      setFeedback({ type: res.ok ? "success" : "error", message: res.message });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message: err.message || "HR Manager added to list, but failed to send welcome email.",
+      });
+    }
+
+    setManagers((prev) => [
+      { ...form, id: Date.now() },
+      ...prev,
+    ]);
+    setCurrentPage(1);
     setShowModal(false);
     setEditingManager(null);
   };
@@ -424,6 +496,24 @@ function HR() {
             Add HR Manager
           </button>
         </div>
+
+        {feedback.message && (
+          <div
+            className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+              feedback.type === "error"
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {feedback.type === "error" ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
+              <span>{feedback.message}</span>
+            </div>
+            <button type="button" onClick={() => setFeedback({ type: "", message: "" })}>
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
         {/* TABLE CONTAINER */}
 
@@ -728,6 +818,7 @@ function HR() {
         }}
         onSave={handleSave}
         editingManager={editingManager}
+        branchOptions={apiBranches}
       />
 
       {/* VIEW DETAILS MODAL */}

@@ -15,30 +15,14 @@ import {
   Pencil,
   Trash2,
   X,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
-
-// ================= SAMPLE EMPLOYEES =================
-
-const initialEmployees = [
-  { id: 1, employeeId: "EMP-100", employee: "Rajesh Patil", department: "Operations", branch: "Thane", designation: "Branch Manager", attendance: "Present", status: "Active" },
-  { id: 2, employeeId: "EMP-101", employee: "Priya Shah", department: "Operations", branch: "Andheri", designation: "Branch Manager", attendance: "Present", status: "Active" },
-  { id: 3, employeeId: "EMP-102", employee: "Amit Deshmukh", department: "Operations", branch: "Borivali", designation: "Branch Manager", attendance: "Present", status: "Active" },
-  { id: 4, employeeId: "EMP-103", employee: "Neha Kulkarni", department: "Operations", branch: "Dadar", designation: "Branch Manager", attendance: "Present", status: "Active" },
-  { id: 5, employeeId: "EMP-104", employee: "Vikram Rao", department: "Operations", branch: "Navi Mumbai", designation: "Branch Manager", attendance: "Present", status: "Active" },
-  { id: 6, employeeId: "EMP-105", employee: "Smita Naik", department: "Operations", branch: "Panvel", designation: "Branch Manager", attendance: "Present", status: "Active" },
-  { id: 7, employeeId: "EMP-120", employee: "Arjun Rao", department: "Sales", branch: "Thane", designation: "Admissions Counselor", attendance: "Present", status: "Active" },
-  { id: 8, employeeId: "EMP-121", employee: "Siddhi Naik", department: "Human Resources", branch: "Thane", designation: "HR Manager", attendance: "Present", status: "Active" },
-  { id: 9, employeeId: "EMP-122", employee: "Om Jadhav", department: "Human Resources", branch: "Andheri", designation: "HR Manager", attendance: "Present", status: "Active" },
-  { id: 10, employeeId: "EMP-123", employee: "Kavita More", department: "Training", branch: "Borivali", designation: "Trainer", attendance: "Present", status: "Active" },
-  { id: 11, employeeId: "EMP-124", employee: "Ravi Soni", department: "Human Resources", branch: "Dadar", designation: "HR Executive", attendance: "On Leave", status: "Active" },
-  { id: 12, employeeId: "EMP-125", employee: "Tara Menon", department: "Sales", branch: "Navi Mumbai", designation: "Admissions Counselor", attendance: "Present", status: "Active" },
-  { id: 13, employeeId: "EMP-126", employee: "Yash Sawant", department: "Training", branch: "Panvel", designation: "Trainer", attendance: "Absent", status: "Active" },
-  { id: 14, employeeId: "EMP-127", employee: "Aditi Shah", department: "Human Resources", branch: "Panvel", designation: "HR Manager", attendance: "Present", status: "Active" },
-  { id: 15, employeeId: "EMP-128", employee: "Sana Sheikh", department: "Training", branch: "Thane", designation: "Senior Trainer", attendance: "Present", status: "Active" },
-  { id: 16, employeeId: "EMP-129", employee: "Karan Mehta", department: "Sales", branch: "Andheri", designation: "Sales Executive", attendance: "On Leave", status: "Inactive" },
-  { id: 17, employeeId: "EMP-130", employee: "Riya More", department: "Finance", branch: "Borivali", designation: "Accountant", attendance: "Present", status: "Active" },
-  { id: 18, employeeId: "EMP-131", employee: "Aditya Pawar", department: "Training", branch: "Dadar", designation: "Trainer", attendance: "Present", status: "Active" },
-];
+import {
+  listBranchesRequest,
+  listUsersByRoleRequest,
+  provisionRoleForBranch,
+} from "../../../features/auth/api/authApi";
 
 const branches = [
   "Thane",
@@ -72,6 +56,7 @@ const designations = [
 
 const emptyForm = {
   employee: "",
+  email: "",
   department: "Operations",
   branch: "Thane",
   designation: "Branch Manager",
@@ -97,7 +82,7 @@ function StatusBadge({ status }) {
 
 // ================= EMPLOYEE MODAL =================
 
-function EmployeeModal({ show, onClose, onSave, editingEmployee }) {
+function EmployeeModal({ show, onClose, onSave, editingEmployee, branchOptions }) {
   const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
@@ -106,6 +91,7 @@ function EmployeeModal({ show, onClose, onSave, editingEmployee }) {
         editingEmployee
           ? {
               employee: editingEmployee.employee,
+              email: editingEmployee.email || "",
               department: editingEmployee.department,
               branch: editingEmployee.branch,
               designation: editingEmployee.designation,
@@ -154,18 +140,35 @@ function EmployeeModal({ show, onClose, onSave, editingEmployee }) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
-          <div>
-            <label className="text-xs font-semibold text-slate-700">
-              Employee Name *
-            </label>
-            <input
-              name="employee"
-              value={form.employee}
-              onChange={handleChange}
-              placeholder="Enter employee name"
-              className={inputClass}
-              required
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">
+                Employee Name *
+              </label>
+              <input
+                name="employee"
+                value={form.employee}
+                onChange={handleChange}
+                placeholder="Enter employee name"
+                className={inputClass}
+                required
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">
+                Email Address *
+              </label>
+              <input
+                type="email"
+                name="email"
+                value={form.email}
+                onChange={handleChange}
+                placeholder="employee@nettechindia.in"
+                className={inputClass}
+                required={!editingEmployee}
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -195,7 +198,10 @@ function EmployeeModal({ show, onClose, onSave, editingEmployee }) {
                 onChange={handleChange}
                 className={inputClass}
               >
-                {branches.map((branch) => (
+                {(branchOptions && branchOptions.length > 0
+                  ? branchOptions.map((b) => b.name)
+                  : branches
+                ).map((branch) => (
                   <option key={branch}>{branch}</option>
                 ))}
               </select>
@@ -274,7 +280,9 @@ function EmployeeModal({ show, onClose, onSave, editingEmployee }) {
 // ================= MAIN COMPONENT =================
 
 function Employees() {
-  const [employees, setEmployees] = useState(initialEmployees);
+  const [employees, setEmployees] = useState([]);
+  const [apiBranches, setApiBranches] = useState([]);
+  const [feedback, setFeedback] = useState({ type: "", message: "" });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [branchFilter, setBranchFilter] = useState("All");
@@ -287,6 +295,35 @@ function Employees() {
   const [activeMenu, setActiveMenu] = useState(null);
 
   const itemsPerPage = 7;
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      listBranchesRequest(),
+      listUsersByRoleRequest(["EMPLOYEE", "BRANCH_MANAGER", "HR", "SALES", "TRAINER"]),
+    ])
+      .then(([branchList, staffUsers]) => {
+        if (!active) return;
+        if (Array.isArray(branchList)) setApiBranches(branchList);
+        setEmployees(
+          staffUsers.map((u) => ({
+            id: u.id,
+            employeeId: `EMP-${u.id}`,
+            employee: u.full_name || u.email,
+            email: u.email,
+            department: "Operations",
+            branch: u.roles?.[0]?.branch_name || "All Branches",
+            designation: u.roles?.[0]?.role_name || "Employee / Staff",
+            attendance: "Present",
+            status: u.is_active ? "Active" : "Inactive",
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // SEARCH, FILTER AND SORT
 
@@ -359,7 +396,18 @@ function Employees() {
     setEditingEmployee(null);
   };
 
-  const handleSave = (form) => {
+  const resolveRoleCode = (designation = "") => {
+    const d = designation.toLowerCase();
+    if (d.includes("manager")) return "BRANCH_MANAGER";
+    if (d.includes("hr")) return "HR";
+    if (d.includes("sales") || d.includes("counsellor")) return "SALES";
+    if (d.includes("trainer")) return "TRAINER";
+    return "EMPLOYEE";
+  };
+
+  const handleSave = async (form) => {
+    setFeedback({ type: "", message: "" });
+
     if (editingEmployee) {
       setEmployees((prev) =>
         prev.map((employee) =>
@@ -368,27 +416,44 @@ function Employees() {
             : employee
         )
       );
-    } else {
-      const nextNumber =
-        Math.max(
-          99,
-          ...employees.map((employee) =>
-            Number(employee.employeeId.replace("EMP-", ""))
-          )
-        ) + 1;
-
-      setEmployees((prev) => [
-        ...prev,
-        {
-          ...form,
-          id: Date.now(),
-          employeeId: `EMP-${nextNumber}`,
-        },
-      ]);
-
-      setCurrentPage(1);
+      closeModal();
+      return;
     }
 
+    try {
+      const res = await provisionRoleForBranch({
+        branches: apiBranches,
+        branchName: form.branch,
+        email: form.email,
+        fullName: form.employee,
+        roleCode: resolveRoleCode(form.designation),
+      });
+      setFeedback({ type: res.ok ? "success" : "error", message: res.message });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message: err.message || "Employee added to list, but failed to send welcome email.",
+      });
+    }
+
+    const nextNumber =
+      Math.max(
+        99,
+        ...employees.map((employee) =>
+          Number(employee.employeeId.replace("EMP-", ""))
+        )
+      ) + 1;
+
+    setEmployees((prev) => [
+      {
+        ...form,
+        id: Date.now(),
+        employeeId: `EMP-${nextNumber}`,
+      },
+      ...prev,
+    ]);
+
+    setCurrentPage(1);
     closeModal();
   };
 
@@ -492,6 +557,24 @@ function Employees() {
             Add Employee
           </button>
         </div>
+
+        {feedback.message && (
+          <div
+            className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+              feedback.type === "error"
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {feedback.type === "error" ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
+              <span>{feedback.message}</span>
+            </div>
+            <button type="button" onClick={() => setFeedback({ type: "", message: "" })}>
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
         {/* TABLE CONTAINER */}
 
@@ -801,6 +884,7 @@ function Employees() {
         onClose={closeModal}
         onSave={handleSave}
         editingEmployee={editingEmployee}
+        branchOptions={apiBranches}
       />
 
       {/* VIEW DETAILS MODAL */}

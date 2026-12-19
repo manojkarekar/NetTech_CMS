@@ -68,9 +68,9 @@ export const ResetPasswordPage = () => {
           <span>Back to sign in</span>
         </Link>
 
-        <h2 className="text-2xl font-bold text-slate-800">Set new password</h2>
+        <h2 className="text-2xl font-bold text-slate-800">Create new password</h2>
         <p className="mt-1.5 text-sm text-slate-500">
-          Choose a strong password for your Nettech India CMS account.
+          Set a strong password for your Nettech India CMS account.
         </p>
       </div>
 

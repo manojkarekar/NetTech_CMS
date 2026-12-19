@@ -24,6 +24,7 @@ import {
 //   Clock,
 } from "lucide-react";
 import { useAuth } from "../../../features/auth/context/AuthContext";
+import { RoleProvisionPanel } from "../../../features/auth/components/RoleProvisionPanel";
 
 const Setting = () => {
   const { user: authUser, logout } = useAuth();
@@ -84,8 +85,9 @@ const Setting = () => {
   const tabs = [
     { name: "General", icon: Settings, description: "Account preferences" },
     { name: "Profile", icon: User, description: "Personal information" },
+    { name: "Users & Roles", icon: ShieldCheck, description: "Add roles & send invites" },
     { name: "Organization", icon: Building2, description: "Company details" },
-    { name: "Security", icon: ShieldCheck, description: "Password and access" },
+    { name: "Security", icon: Lock, description: "Password and access" },
     { name: "Notifications", icon: Bell, description: "Alert preferences" },
     { name: "Appearance", icon: Palette, description: "Display preferences" },
   ];
@@ -606,6 +608,9 @@ const Setting = () => {
             </div>
           </div>
         );
+
+      case "Users & Roles":
+        return <RoleProvisionPanel />;
 
       default:
         return null;

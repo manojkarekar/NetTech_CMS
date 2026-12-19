@@ -56,6 +56,11 @@ import TrainerReports from "../Components/Trainer/Pages/Reports";
 import TrainerNotifications from "../Components/Trainer/Pages/Notifications";
 import TrainerSettings from "../Components/Trainer/Pages/Settings";
 
+// ================= BRANCH MANAGER =================
+
+import BranchManagerLayout from "../Components/BranchManager/BranchManagerLayout";
+import BranchManagerDashboard from "../Components/BranchManager/BranchManagerDashboard";
+
 
 // ================= STUDENTS =================
 
@@ -332,7 +337,11 @@ const AllRoutes = createBrowserRouter([
 
   {
     path: "/student",
-    element: <StudentsLayout/>,
+    element: (
+      <ProtectedRoute allowedRoles={["STUDENT", "SUPER_ADMIN"]}>
+        <StudentsLayout />
+      </ProtectedRoute>
+    ),
 
     children: [
       {
@@ -425,7 +434,11 @@ const AllRoutes = createBrowserRouter([
   // ================= HR =================
   {
     path: "/hr",
-    element: <HRLayout />,
+    element: (
+      <ProtectedRoute allowedRoles={["HR", "SUPER_ADMIN"]}>
+        <HRLayout />
+      </ProtectedRoute>
+    ),
     children: [
 
       {
@@ -489,6 +502,51 @@ const AllRoutes = createBrowserRouter([
       }
 
     ]
+  },
+
+  // ================= BRANCH MANAGER =================
+  {
+    path: "/branch",
+    element: (
+      <ProtectedRoute allowedRoles={["BRANCH_MANAGER", "SUPER_ADMIN"]}>
+        <BranchManagerLayout />
+      </ProtectedRoute>
+    ),
+    children: [
+      { index: true, element: <Navigate to="dashboard" replace /> },
+      { path: "dashboard", element: <BranchManagerDashboard /> },
+      { path: "students", element: <Students /> },
+      { path: "admissions", element: <Admissions /> },
+      { path: "courses", element: <Courses /> },
+      { path: "batches", element: <Batches /> },
+      { path: "trainers", element: <Trainers /> },
+      { path: "attendance", element: <Attendance /> },
+      { path: "academic-progress", element: <AcademicProgress /> },
+      { path: "examinations", element: <Examinations /> },
+      { path: "fees", element: <Fees /> },
+      { path: "employees", element: <Employees /> },
+      { path: "reports", element: <Reports /> },
+      { path: "notifications", element: <Notifications /> },
+      { path: "settings", element: <Setting /> },
+    ],
+  },
+
+  // ================= SALES & EMPLOYEE =================
+  {
+    path: "/sales/dashboard",
+    element: (
+      <ProtectedRoute allowedRoles={["SALES", "SUPER_ADMIN"]}>
+        <RolePortalPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/employee/dashboard",
+    element: (
+      <ProtectedRoute allowedRoles={["EMPLOYEE", "SUPER_ADMIN"]}>
+        <RolePortalPage />
+      </ProtectedRoute>
+    ),
   },
 
   // ================= DEFAULT ROUTE =================
