@@ -1,169 +1,33 @@
-/* eslint-disable react-hooks/immutability */
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import branchService from "../../../Services/branchService";
+
 import {
   CalendarDays,
   Building2,
   GraduationCap,
-  Users,
-  UserRound,
-  FileText,
-  IndianRupee,
   Clock,
-  BookOpen,
-  Download,
   ChevronDown,
-  ArrowUpRight,
-  ArrowDownRight,
-  MoreHorizontal,
-  ArrowRight,
   TrendingUp,
+  RefreshCw,
+  AlertCircle,
 } from "lucide-react";
 
-// ================= SAMPLE DATA =================
+// ================= HELPERS =================
 
-const stats = [
-  {
-    title: "Total Branches",
-    value: "6",
-    change: "+1",
-    icon: Building2,
-    color: "blue",
-    positive: true,
-  },
-  {
-    title: "Total Students",
-    value: "2,484",
-    change: "+8.2%",
-    icon: GraduationCap,
-    color: "green",
-    positive: true,
-  },
-  {
-    title: "Total Employees",
-    value: "186",
-    change: "+4.5%",
-    icon: Users,
-    color: "purple",
-    positive: true,
-  },
-  {
-    title: "Total Trainers",
-    value: "112",
-    change: "+6.7%",
-    icon: UserRound,
-    color: "orange",
-    positive: true,
-  },
-  {
-    title: "Total Admissions",
-    value: "722",
-    change: "+12.4%",
-    icon: FileText,
-    color: "blue",
-    positive: true,
-  },
-  {
-    title: "Total Revenue",
-    value: "₹48.6L",
-    change: "+10.6%",
-    icon: IndianRupee,
-    color: "green",
-    positive: true,
-  },
-  {
-    title: "Pending Fees",
-    value: "₹8.85L",
-    change: "-3.2%",
-    icon: Clock,
-    color: "orange",
-    positive: false,
-  },
-  {
-    title: "Active Courses",
-    value: "12",
-    change: "+2",
-    icon: BookOpen,
-    color: "purple",
-    positive: true,
-  },
-];
+const formatNumber = (value) =>
+  Number(value || 0).toLocaleString("en-IN");
 
-const branches = [
-  {
-    name: "Thane",
-    code: "THN",
-    manager: "Rajesh Patil",
-    students: 624,
-    employees: 48,
-    revenue: "₹12,51,000",
-    status: "Active",
-  },
-  {
-    name: "Andheri",
-    code: "AND",
-    manager: "Priya Shah",
-    students: 512,
-    employees: 38,
-    revenue: "₹9,82,700",
-    status: "Active",
-  },
-  {
-    name: "Borivali",
-    code: "BOR",
-    manager: "Amit Deshmukh",
-    students: 438,
-    employees: 32,
-    revenue: "₹7,68,200",
-    status: "Active",
-  },
-  {
-    name: "Dadar",
-    code: "DDR",
-    manager: "Neha Kulkarni",
-    students: 386,
-    employees: 29,
-    revenue: "₹6,57,000",
-    status: "Active",
-  },
-  {
-    name: "Navi Mumbai",
-    code: "NVM",
-    manager: "Vikram Rao",
-    students: 318,
-    employees: 24,
-    revenue: "₹5,93,000",
-    status: "Active",
-  },
-  {
-    name: "Panvel",
-    code: "PNV",
-    manager: "Smita Naik",
-    students: 206,
-    employees: 15,
-    revenue: "₹6,08,100",
-    status: "Active",
-  },
-];
+const normalizeStatus = (status) =>
+  String(status || "").toUpperCase();
 
-const distribution = [
-  { name: "Thane", value: 624, color: "#27899F" },
-  { name: "Andheri", value: 512, color: "#69B3B9" },
-  { name: "Borivali", value: 438, color: "#A1D2D1" },
-  { name: "Dadar", value: 386, color: "#777FAF" },
-  { name: "Navi Mumbai", value: 318, color: "#B2B8CB" },
-  { name: "Panvel", value: 206, color: "#D3E5E5" },
-];
+const getManagerName = (manager) => {
+  if (!manager) return "Not Assigned";
 
-const chartData = {
-  Admissions: [480, 580, 500, 650, 610, 722],
-  Revenue: [350, 430, 390, 520, 570, 680],
-  Enrollments: [420, 510, 460, 590, 620, 700],
-  Courses: [8, 9, 9, 10, 11, 12],
-  Performance: [72, 78, 75, 82, 86, 91],
+  if (typeof manager === "string") return manager;
+
+  return manager.name || manager.full_name || manager.email || "Not Assigned";
 };
-
-const months = ["Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
 
 // ================= STAT CARD =================
 
@@ -193,85 +57,97 @@ function StatCard({ item }) {
         {item.value}
       </h2>
 
-      <div className="mt-2 flex items-center gap-1 text-xs">
-        {item.positive ? (
-          <ArrowUpRight size={15} className="text-emerald-600" />
-        ) : (
-          <ArrowDownRight size={15} className="text-emerald-600" />
-        )}
-
-        <span className="font-semibold text-emerald-700">
-          {item.change}
-        </span>
-
-        <span className="text-slate-500">vs. last month</span>
+      <div className="mt-2 flex items-center gap-1 text-xs text-slate-500">
+        <span>{item.description}</span>
       </div>
     </div>
   );
 }
 
-// ================= BAR CHART =================
+// ================= BRANCH STATUS CHART =================
 
-function AnalyticsChart({ activeTab }) {
-  const values = chartData[activeTab];
-  const maxValue = Math.max(...values) * 1.15;
-  const chartHeight = 180;
+function AnalyticsChart({ activeBranches, inactiveBranches, totalBranches }) {
+  const maxValue = Math.max(activeBranches, inactiveBranches, 1);
+
+  const chartItems = [
+    {
+      name: "Active",
+      value: activeBranches,
+      color: "bg-[#27899F]",
+    },
+    {
+      name: "Inactive",
+      value: inactiveBranches,
+      color: "bg-[#79B9C2]",
+    },
+  ];
 
   return (
     <div className="mt-6 w-full">
-      <div className="flex h-[210px]">
-        <div className="flex flex-col justify-between pb-7 pr-3 text-right text-xs text-slate-500">
-          {[800, 600, 400, 200, 0].map((number) => (
-            <span key={number}>{number}</span>
-          ))}
+      {totalBranches === 0 ? (
+        <div className="flex h-[210px] items-center justify-center text-sm text-slate-500">
+          No branch data available.
         </div>
-
-        <div className="relative flex flex-1 items-end justify-around border-b border-slate-200">
-          {/* Horizontal grid lines */}
-          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between pb-7">
-            {[0, 1, 2, 3, 4].map((item) => (
-              <div
-                key={item}
-                className="w-full border-t border-dashed border-slate-200"
-              />
-            ))}
+      ) : (
+        <div className="flex h-[210px]">
+          <div className="flex flex-col justify-between pb-7 pr-3 text-right text-xs text-slate-500">
+            <span>{formatNumber(maxValue)}</span>
+            <span>{formatNumber(Math.round(maxValue * 0.75))}</span>
+            <span>{formatNumber(Math.round(maxValue * 0.5))}</span>
+            <span>{formatNumber(Math.round(maxValue * 0.25))}</span>
+            <span>0</span>
           </div>
 
-          {values.map((value, index) => (
-            <div
-              key={months[index]}
-              className="relative z-10 flex h-full flex-1 flex-col items-center justify-end"
-            >
-              <div
-                className={`w-8 rounded-t-md transition-all sm:w-10 ${
-                  index === values.length - 1
-                    ? "bg-[#27899F]"
-                    : "bg-[#79B9C2]"
-                }`}
-                style={{
-                  height: `${(value / maxValue) * chartHeight}px`,
-                }}
-                title={`${months[index]}: ${value}`}
-              />
-
-              <span className="absolute -bottom-7 text-xs text-slate-500">
-                {months[index]}
-              </span>
+          <div className="relative flex flex-1 items-end justify-around border-b border-slate-200">
+            <div className="pointer-events-none absolute inset-0 flex flex-col justify-between pb-7">
+              {[0, 1, 2, 3, 4].map((item) => (
+                <div
+                  key={item}
+                  className="w-full border-t border-dashed border-slate-200"
+                />
+              ))}
             </div>
-          ))}
+
+            {chartItems.map((item) => (
+              <div
+                key={item.name}
+                className="relative z-10 flex h-full flex-1 flex-col items-center justify-end"
+              >
+                <div
+                  className={`w-10 rounded-t-md transition-all sm:w-14 ${item.color}`}
+                  style={{
+                    height: `${(item.value / maxValue) * 180}px`,
+                  }}
+                  title={`${item.name}: ${item.value}`}
+                />
+
+                <span className="absolute -bottom-7 text-xs text-slate-500">
+                  {item.name}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
-// ================= DONUT CHART =================
+// ================= BRANCH DISTRIBUTION =================
 
-function StudentDistribution() {
-  const total = distribution.reduce((sum, item) => sum + item.value, 0);
+function BranchDistribution({ activeBranches, inactiveBranches }) {
+  const total = activeBranches + inactiveBranches;
+
+  const activePercentage =
+    total > 0 ? (activeBranches / total) * 100 : 0;
+
+  const inactivePercentage =
+    total > 0 ? (inactiveBranches / total) * 100 : 0;
+
   const circumference = 2 * Math.PI * 48;
 
-  let accumulated = 0;
+  const activeDash = (activePercentage / 100) * circumference;
+  const inactiveDash = (inactivePercentage / 100) * circumference;
 
   return (
     <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-around">
@@ -286,56 +162,75 @@ function StudentDistribution() {
             strokeWidth="13"
           />
 
-          {distribution.map((item) => {
-            const percentage = item.value / total;
-            const dash = percentage * circumference;
-            const offset = accumulated;
-
-            accumulated += dash;
-
-            return (
+          {total > 0 && (
+            <>
               <circle
-                key={item.name}
                 cx="60"
                 cy="60"
                 r="48"
                 fill="none"
-                stroke={item.color}
+                stroke="#27899F"
                 strokeWidth="13"
-                strokeDasharray={`${dash} ${circumference - dash}`}
-                strokeDashoffset={-offset}
+                strokeDasharray={`${activeDash} ${circumference - activeDash}`}
               />
-            );
-          })}
+
+              <circle
+                cx="60"
+                cy="60"
+                r="48"
+                fill="none"
+                stroke="#F59E0B"
+                strokeWidth="13"
+                strokeDasharray={`${inactiveDash} ${circumference - inactiveDash}`}
+                strokeDashoffset={-activeDash}
+              />
+            </>
+          )}
         </svg>
 
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-2xl font-bold text-slate-800">
-            {total.toLocaleString("en-IN")}
+            {formatNumber(total)}
           </span>
-          <span className="text-xs text-slate-500">Total students</span>
+
+          <span className="text-xs text-slate-500">
+            Total branches
+          </span>
         </div>
       </div>
 
       <div className="w-full space-y-4">
-        {distribution.map((item) => (
-          <div
-            key={item.name}
-            className="flex items-center justify-between gap-3 text-sm"
-          >
-            <div className="flex items-center gap-2">
-              <span
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="text-slate-600">{item.name}</span>
-            </div>
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <div className="flex items-center gap-2">
+            <span className="h-3 w-3 rounded-full bg-[#27899F]" />
+            <span className="text-slate-600">Active Branches</span>
+          </div>
+
+          <span className="font-semibold text-slate-800">
+            {formatNumber(activeBranches)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <div className="flex items-center gap-2">
+            <span className="h-3 w-3 rounded-full bg-amber-500" />
+            <span className="text-slate-600">Inactive Branches</span>
+          </div>
+
+          <span className="font-semibold text-slate-800">
+            {formatNumber(inactiveBranches)}
+          </span>
+        </div>
+
+        <div className="border-t border-slate-100 pt-3 text-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-slate-500">Active Rate</span>
 
             <span className="font-semibold text-slate-800">
-              {item.value.toLocaleString("en-IN")}
+              {total > 0 ? `${activePercentage.toFixed(1)}%` : "0%"}
             </span>
           </div>
-        ))}
+        </div>
       </div>
     </div>
   );
@@ -343,7 +238,7 @@ function StudentDistribution() {
 
 // ================= BRANCH TABLE =================
 
-function BranchOverview() {
+function BranchOverview({ branches, loading, error, onRetry }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 p-5">
@@ -351,16 +246,32 @@ function BranchOverview() {
           <h3 className="font-semibold text-slate-800">
             Branch Overview
           </h3>
+
           <p className="mt-1 text-sm text-slate-500">
-            Operations and performance across your branches
+            Live branch information from your backend
           </p>
         </div>
 
-        <button className="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-          Manage Branches
-          <ArrowRight size={16} />
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={loading}
+          className="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+        >
+          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+          Refresh Branches
         </button>
       </div>
+
+      {error && (
+        <div className="mx-5 mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <AlertCircle size={18} className="mt-0.5 shrink-0" />
+          <div>
+            <p className="font-semibold">Failed to load branches</p>
+            <p>{error}</p>
+          </div>
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[950px] text-left text-sm">
@@ -374,7 +285,6 @@ function BranchOverview() {
                 "Total Employees",
                 "Monthly Revenue",
                 "Status",
-                "Actions",
               ].map((heading) => (
                 <th key={heading} className="px-4 py-4 font-semibold">
                   {heading}
@@ -384,54 +294,90 @@ function BranchOverview() {
           </thead>
 
           <tbody className="divide-y divide-slate-100">
-            {branches.map((branch) => (
-              <tr
-                key={branch.code}
-                className="transition hover:bg-slate-50"
-              >
-                <td className="px-4 py-4 font-semibold text-slate-800">
-                  {branch.name}
-                </td>
-
-                <td className="px-4 py-4 text-slate-600">
-                  {branch.code}
-                </td>
-
-                <td className="px-4 py-4 text-slate-600">
-                  {branch.manager}
-                </td>
-
-                <td className="px-4 py-4 text-slate-600">
-                  {branch.students.toLocaleString("en-IN")}
-                </td>
-
-                <td className="px-4 py-4 text-slate-600">
-                  {branch.employees}
-                </td>
-
-                <td className="px-4 py-4 text-slate-600">
-                  {branch.revenue}
-                </td>
-
-                <td className="px-4 py-4">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                    {branch.status}
-                  </span>
-                </td>
-
-                <td className="px-4 py-4 text-center">
-                  <button
-                    className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"
-                    aria-label={`Actions for ${branch.name}`}
-                  >
-                    <MoreHorizontal size={19} />
-                  </button>
+            {loading && branches.length === 0 && (
+              <tr>
+                <td
+                  colSpan={7}
+                  className="px-4 py-10 text-center text-slate-500"
+                >
+                  <div className="flex items-center justify-center gap-2">
+                    <RefreshCw size={17} className="animate-spin" />
+                    Loading branches from backend...
+                  </div>
                 </td>
               </tr>
-            ))}
+            )}
+
+            {!loading && !error && branches.length === 0 && (
+              <tr>
+                <td
+                  colSpan={7}
+                  className="px-4 py-10 text-center text-slate-500"
+                >
+                  No branches found. Create your first branch.
+                </td>
+              </tr>
+            )}
+
+            {branches.map((branch) => {
+              const active =
+                normalizeStatus(branch.status) === "ACTIVE";
+
+              return (
+                <tr
+                  key={branch.id}
+                  className="transition hover:bg-slate-50"
+                >
+                  <td className="px-4 py-4 font-semibold text-slate-800">
+                    {branch.name || "Unnamed Branch"}
+                  </td>
+
+                  <td className="px-4 py-4 text-slate-600">
+                    {branch.code || "-"}
+                  </td>
+
+                  <td className="px-4 py-4 text-slate-600">
+                    {getManagerName(branch.manager)}
+                  </td>
+
+                  <td className="px-4 py-4 text-slate-600">
+                    -
+                  </td>
+
+                  <td className="px-4 py-4 text-slate-600">
+                    -
+                  </td>
+
+                  <td className="px-4 py-4 text-slate-600">
+                    -
+                  </td>
+
+                  <td className="px-4 py-4">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        active
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-amber-50 text-amber-700"
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          active ? "bg-emerald-600" : "bg-amber-500"
+                        }`}
+                      />
+
+                      {branch.status || "UNKNOWN"}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
+      </div>
+
+      <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+        Student count, employee count, and monthly revenue require separate backend data.
       </div>
     </div>
   );
@@ -440,15 +386,142 @@ function BranchOverview() {
 // ================= MAIN OVERVIEW =================
 
 const Overview = () => {
-  const [activeTab, setActiveTab] = useState("Admissions");
-  const [period, setPeriod] = useState("Last 6 months");
+  const [branches, setBranches] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const tabs = [
-    "Admissions",
-    "Revenue",
-    "Enrollments",
-    "Courses",
-    "Performance",
+  const [activeTab, setActiveTab] = useState("Branch Status");
+  const [period, setPeriod] = useState("Current");
+
+  const tabs = ["Branch Status"];
+
+  // ================= FETCH BRANCHES =================
+
+  const loadBranches = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await branchService.getBranches();
+
+      const branchList = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.results)
+          ? data.results
+          : Array.isArray(data?.data)
+            ? data.data
+            : [];
+
+      setBranches(branchList);
+    } catch (err) {
+      console.error("Branch loading error:", err);
+
+      setError(
+        err.message ||
+          "Unable to load branch information. Check your API and authentication."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+  const fetchBranches = async () => {
+    try {
+      setError("");
+
+      const data = await branchService.getBranches();
+
+      const branchList = Array.isArray(data)
+        ? data
+        : Array.isArray(data.results)
+          ? data.results
+          : Array.isArray(data.data)
+            ? data.data
+            : [];
+
+      setBranches(branchList);
+    } catch (err) {
+      console.error("Branch loading error:", err);
+
+      setError(
+        err.message ||
+          "Unable to load branch information."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchBranches();
+}, []);
+
+  // ================= DYNAMIC BRANCH METRICS =================
+
+  const branchStats = useMemo(() => {
+    const totalBranches = branches.length;
+
+    const activeBranches = branches.filter(
+      (branch) => normalizeStatus(branch.status) === "ACTIVE"
+    ).length;
+
+    const inactiveBranches = branches.filter(
+      (branch) => normalizeStatus(branch.status) === "INACTIVE"
+    ).length;
+
+    const otherBranches = totalBranches - activeBranches - inactiveBranches;
+
+    const activeRate =
+      totalBranches > 0
+        ? ((activeBranches / totalBranches) * 100).toFixed(1)
+        : "0.0";
+
+    return {
+      totalBranches,
+      activeBranches,
+      inactiveBranches,
+      otherBranches,
+      activeRate,
+    };
+  }, [branches]);
+
+  const stats = [
+    {
+      title: "Total Branches",
+      value: loading && branches.length === 0
+        ? "..."
+        : formatNumber(branchStats.totalBranches),
+      description: "Branches registered in the system",
+      icon: Building2,
+      color: "blue",
+    },
+    {
+      title: "Active Branches",
+      value: loading && branches.length === 0
+        ? "..."
+        : formatNumber(branchStats.activeBranches),
+      description: "Currently active branches",
+      icon: GraduationCap,
+      color: "green",
+    },
+    {
+      title: "Inactive Branches",
+      value: loading && branches.length === 0
+        ? "..."
+        : formatNumber(branchStats.inactiveBranches),
+      description: "Branches marked inactive",
+      icon: Clock,
+      color: "orange",
+    },
+    {
+      title: "Branch Active Rate",
+      value: loading && branches.length === 0
+        ? "..."
+        : `${branchStats.activeRate}%`,
+      description: "Percentage of active branches",
+      icon: TrendingUp,
+      color: "purple",
+    },
   ];
 
   const today = new Date().toLocaleDateString("en-GB", {
@@ -463,16 +536,19 @@ const Overview = () => {
       <div className="mx-auto max-w-[1600px] space-y-5">
 
         {/* BREADCRUMB */}
+
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <Building2 size={16} />
           <span>Workspace</span>
           <span>/</span>
+
           <span className="font-semibold text-slate-800">
             Overview
           </span>
         </div>
 
         {/* WELCOME BANNER */}
+
         <section className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#12394D] via-[#17576B] to-[#27899F] px-6 py-7 text-white sm:px-8">
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-5">
             <div>
@@ -486,21 +562,26 @@ const Overview = () => {
               </h1>
 
               <p className="mt-2 text-sm text-slate-200">
-                Here's what's happening across Nettech India Institute today.
+                Here's your current branch overview across Nettech India Institute.
               </p>
             </div>
 
-            <button className="flex items-center gap-2 rounded-lg border border-white/30 bg-[#102F43]/80 px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#102F43]">
-              <Download size={16} />
-              View Reports
+            <button
+              type="button"
+              onClick={loadBranches}
+              disabled={loading}
+              className="flex items-center gap-2 rounded-lg border border-white/30 bg-[#102F43]/80 px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#102F43] disabled:opacity-50"
+            >
+              <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+              Refresh Data
             </button>
           </div>
 
-          {/* Decorative background */}
           <Building2
             className="absolute -bottom-8 right-36 h-40 w-40 text-white opacity-[0.08]"
             strokeWidth={0.7}
           />
+
           <TrendingUp
             className="absolute right-8 top-5 h-28 w-28 text-white opacity-[0.08]"
             strokeWidth={0.7}
@@ -508,22 +589,24 @@ const Overview = () => {
         </section>
 
         {/* INSTITUTE SNAPSHOT */}
+
         <section>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-800">
                 Institute Snapshot
               </h2>
+
               <p className="text-sm text-slate-500">
-                Key metrics at a glance
+                Live branch metrics from the backend
               </p>
             </div>
 
-            <button className="rounded-full border border-[#CDE3E5] bg-[#EAF5F5] px-4 py-2 text-xs font-semibold text-[#287D8E]">
+            <div className="rounded-full border border-[#CDE3E5] bg-[#EAF5F5] px-4 py-2 text-xs font-semibold text-[#287D8E]">
               <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#27899F]" />
               All Branches
               <ChevronDown className="ml-2 inline-block" size={14} />
-            </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -533,18 +616,21 @@ const Overview = () => {
           </div>
         </section>
 
-        {/* ANALYTICS + STUDENT DISTRIBUTION */}
+        {/* ANALYTICS + BRANCH DISTRIBUTION */}
+
         <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.55fr_1fr]">
 
-          {/* INSTITUTE ANALYTICS */}
+          {/* BRANCH ANALYTICS */}
+
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-bold text-slate-800">
-                  Institute Analytics
+                  Branch Analytics
                 </h3>
+
                 <p className="mt-1 text-sm text-slate-500">
-                  Track admissions, revenue and enrollment
+                  Current active and inactive branch counts
                 </p>
               </div>
 
@@ -553,13 +639,10 @@ const Overview = () => {
                 onChange={(e) => setPeriod(e.target.value)}
                 className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#27899F]"
               >
-                <option>Last 6 months</option>
-                <option>Last 12 months</option>
-                <option>This year</option>
+                <option>Current</option>
               </select>
             </div>
 
-            {/* TABS */}
             <div className="mt-5 flex gap-1 overflow-x-auto border-b border-slate-200">
               {tabs.map((tab) => (
                 <button
@@ -576,35 +659,50 @@ const Overview = () => {
               ))}
             </div>
 
-            <AnalyticsChart activeTab={activeTab} />
+            <AnalyticsChart
+              activeBranches={branchStats.activeBranches}
+              inactiveBranches={branchStats.inactiveBranches}
+              totalBranches={branchStats.totalBranches}
+            />
           </div>
 
-          {/* STUDENT DISTRIBUTION */}
+          {/* BRANCH DISTRIBUTION */}
+
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h3 className="font-bold text-slate-800">
-              Student Distribution
+              Branch Distribution
             </h3>
+
             <p className="mt-1 text-sm text-slate-500">
-              Student enrollment by branch
+              Active and inactive branch breakdown
             </p>
 
             <div className="mt-6">
-              <StudentDistribution />
+              <BranchDistribution
+                activeBranches={branchStats.activeBranches}
+                inactiveBranches={branchStats.inactiveBranches}
+              />
             </div>
           </div>
         </section>
 
         {/* BRANCH OVERVIEW */}
-        <BranchOverview />
+
+        <BranchOverview
+          branches={branches}
+          loading={loading}
+          error={error}
+          onRetry={loadBranches}
+        />
 
         {/* FOOTER */}
+
         <p className="pb-2 text-xs text-slate-500">
-          Nettech India Institute · Sample data · Changes last for this session only
+          Nettech India Institute · Live branch data from backend
         </p>
       </div>
     </div>
   );
-}
-
+};
 
 export default Overview;

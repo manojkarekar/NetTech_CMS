@@ -14,7 +14,12 @@ export function getDefaultRouteForUser(user) {
 
   const roleCodes = (user.roles || []).map((r) => r.role_code);
   if (roleCodes.includes("SUPER_ADMIN")) return "/superadmin/overview";
+  if (roleCodes.includes("BRANCH_MANAGER")) return "/branch/dashboard";
+  if (roleCodes.includes("HR")) return "/hr/dashboard";
   if (roleCodes.includes("TRAINER")) return "/trainer/overview";
+  if (roleCodes.includes("STUDENT")) return "/student/overview";
+  if (roleCodes.includes("SALES")) return "/sales/dashboard";
+  if (roleCodes.includes("EMPLOYEE")) return "/employee/dashboard";
   return "/portal";
 }
 

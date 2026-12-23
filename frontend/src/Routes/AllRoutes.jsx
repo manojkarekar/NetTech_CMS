@@ -6,7 +6,7 @@ import {
 
 // ================= AUTH =================
 
-import { ProtectedRoute } from "../features/auth/components/ProtectedRoute";
+import  ProtectedRoute  from "../features/auth/components/ProtectedRoute";
 import LoginPage from "../features/auth/pages/LoginPage";
 import ForgotPasswordPage from "../features/auth/pages/ForgotPasswordPage";
 import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage";
@@ -85,7 +85,7 @@ import StudentSettings from "../Components/Students/pages/Settings";
 import HRLayout from "../Components/HR/HRLayout";
 
 // ================= HR PAGES =================
-import HRDashboard from "../Components/HR/pages/Dashboard";
+import HROverview from "../Components/HR/pages/Overview";
 import HRAdmission from "../Components/HR/pages/Admission";
 import HRAttendance from "../Components/HR/pages/Attendance";
 import HRCourseenquires from "../Components/HR/pages/Courseenquires";
@@ -332,7 +332,9 @@ const AllRoutes = createBrowserRouter([
 
   {
     path: "/student",
-    element: <StudentsLayout/>,
+    element: <ProtectedRoute allowedRoles={["STUDENT"]}>
+      <StudentsLayout />
+    </ProtectedRoute>,
 
     children: [
       {
@@ -430,12 +432,12 @@ const AllRoutes = createBrowserRouter([
 
       {
         index: true,
-        element: <Navigate to="dashboard" replace />
+        element: <Navigate to="overview" replace />
       },
 
       {
-        path: "dashboard",
-        element: <HRDashboard />
+        path: "overview",
+        element: <HROverview />
       },
 
       {

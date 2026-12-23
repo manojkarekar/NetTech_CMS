@@ -64,33 +64,58 @@ async function refreshAccessToken() {
   return data.access;
 }
 
-async function apiRequest(path, { method = "GET", body, auth = true, _retry = false } = {}) {
-  const headers = { "Content-Type": "application/json" };
+export async function apiRequest(
+  path,
+  { method = "GET", body, auth = true, _retry = false } = {}
+) {
+  const headers = {
+    "Content-Type": "application/json",
+  };
+
   if (auth) {
     const access = tokenStorage.getAccess();
-    if (access) {
-      headers.Authorization = `Bearer ${access}`;
+
+    if (!access) {
+      throw new Error(
+        "Access token missing. Please login again."
+      );
     }
+
+    headers.Authorization = `Bearer ${access}`;
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
   if (response.status === 401 && auth && !_retry) {
     const newAccess = await refreshAccessToken();
+
     if (newAccess) {
-      return apiRequest(path, { method, body, auth, _retry: true });
+      return apiRequest(path, {
+        method,
+        body,
+        auth,
+        _retry: true,
+      });
     }
   }
 
   const data = await response.json().catch(() => null);
+
   if (!response.ok) {
-    const error = new Error(extractErrorMessage(data, `Request failed (${response.status})`));
+    const error = new Error(
+      extractErrorMessage(
+        data,
+        `Request failed (${response.status})`
+      )
+    );
+
     error.status = response.status;
     error.data = data;
+
     throw error;
   }
 

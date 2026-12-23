@@ -163,12 +163,6 @@ const Interviews = () => {
       {/* Page heading and top actions */}
       <div className="mb-7 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
         <div>
-          <div className="mb-3 flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#278ca4]"></span>
-            <span className="text-[11px] font-bold uppercase tracking-[1.3px] text-[#39869a]">
-              HR MANAGER
-            </span>
-          </div>
 
           <h1 className="text-[30px] font-medium leading-tight text-[#173b50]">
             Interviews
