@@ -93,7 +93,7 @@ export const Dashboard = {
     role: "HR Manager",
 
     sidebar: [
-      { title: "Overview", icon: LayoutDashboard, path: "/hr/dashboard" },
+      { title: "Overview", icon: LayoutDashboard, path: "/hr/overview" },
       { title: "Interviews", icon: CalendarCheck, path: "/hr/interviews" },
       { title: "Employees", icon: Users, path: "/hr/employees" },
       { title: "Employee Attendance", icon: ClipboardCheck, path: "/hr/attendance" },

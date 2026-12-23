@@ -1,400 +1,516 @@
 
-import React, { useState } from 'react';
-import {
-  FileText,
-  Plus,
-  TrendingUp,
-  Check,
-  Clock,
-  Sparkles,
-  Search,
-  ChevronDown,
-  XCircle,
-} from 'lucide-react';
+import { useState } from "react";
+import { Plus, X, Search, Users, Pencil, Trash2 } from "lucide-react";
 
 const Employees = () => {
-  const [activeTab, setActiveTab] = useState('All');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [recordFilter, setRecordFilter] = useState('All records');
-  const [currentPage, setCurrentPage] = useState(3);
+  const [showModal, setShowModal] = useState(false);
+  const [search, setSearch] = useState("");
 
-  const tabs = ['All', 'Active', 'Pending', 'Archived'];
+  const [employees, setEmployees] = useState([
+    {
+      id: 1,
+      name: "Rahul Sharma",
+      email: "rahul@nettech.com",
+      phone: "9876543210",
+      department: "Development",
+      designation: "Frontend Developer",
+      joiningDate: "2026-01-10",
+      status: "Active",
+    },
+    {
+      id: 2,
+      name: "Priya Patil",
+      email: "priya@nettech.com",
+      phone: "9876543211",
+      department: "HR",
+      designation: "HR Executive",
+      joiningDate: "2026-02-15",
+      status: "Active",
+    },
+  ]);
 
-  const stats = [
-    {
-      title: 'Total Employees',
-      value: '186',
-      subtitle: '↗ +12 this month',
-      icon: TrendingUp,
-      iconBg: 'bg-sky-50',
-      iconColor: 'text-sky-600',
-    },
-    {
-      title: 'Active',
-      value: '172',
-      subtitle: '92.5% of total',
-      icon: Check,
-      iconBg: 'bg-emerald-50',
-      iconColor: 'text-emerald-600',
-    },
-    {
-      title: 'Pending review',
-      value: '8',
-      subtitle: 'Needs attention',
-      icon: Clock,
-      iconBg: 'bg-amber-50',
-      iconColor: 'text-amber-600',
-    },
-    {
-      title: 'Updated today',
-      value: '24',
-      subtitle: 'Latest at 10:42 AM',
-      icon: Sparkles,
-      iconBg: 'bg-slate-100',
-      iconColor: 'text-slate-600',
-    },
-  ];
-
-  const records = [
-    {
-      employee: 'Monthly operations review',
-      id: 'NET-24061',
-      department: 'Priya Shah',
-      branch: 'Today',
-      status: 'Active',
-      statusStyle: 'bg-slate-100 text-slate-600',
-    },
-    {
-      employee: 'Andheri branch update',
-      id: 'NET-24060',
-      department: 'Rahul Sharma',
-      branch: 'Yesterday',
-      status: 'Completed',
-      statusStyle: 'bg-emerald-50 text-emerald-700',
-    },
-    {
-      employee: 'Academic cycle review',
-      id: 'NET-24059',
-      department: 'Ankit Rao',
-      branch: '22 Jun',
-      status: 'In progress',
-      statusStyle: 'bg-sky-50 text-sky-700',
-    },
-    {
-      employee: 'System configuration',
-      id: 'NET-24058',
-      department: 'Vikram Desai',
-      branch: '20 Jun',
-      status: 'Review',
-      statusStyle: 'bg-amber-50 text-amber-700',
-    },
-  ];
-
-  // Clear all selected tabs, search and filters.
-  const handleClearFilters = () => {
-    setSearchQuery('');
-    setRecordFilter('All records');
-    setActiveTab('All');
-    setCurrentPage(3);
+  const initialForm = {
+    name: "",
+    email: "",
+    phone: "",
+    department: "Development",
+    designation: "",
+    joiningDate: "",
+    status: "Active",
   };
 
-  // Filter employee records using search, tabs and dropdown.
-  const filteredRecords = records.filter((row) => {
-    const matchesSearch =
-      row.employee.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      row.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      row.department.toLowerCase().includes(searchQuery.toLowerCase());
+  const [formData, setFormData] = useState(initialForm);
 
-    const matchesTab =
-      activeTab === 'All' ||
-      (activeTab === 'Active' && row.status === 'Active') ||
-      (activeTab === 'Pending' &&
-        ['In progress', 'Review'].includes(row.status)) ||
-      (activeTab === 'Archived' && row.status === 'Completed');
+  // Open employee modal
+  const handleOpenModal = () => {
+    setFormData(initialForm);
+    setShowModal(true);
+  };
 
-    const matchesFilter =
-      recordFilter === 'All records' || row.status === recordFilter;
+  // Close employee modal
+  const handleCloseModal = () => {
+    setShowModal(false);
+  };
 
-    return matchesSearch && matchesTab && matchesFilter;
-  });
+  // Handle form input
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  // Add employee
+  const handleAddEmployee = (e) => {
+    e.preventDefault();
+
+    const newEmployee = {
+      ...formData,
+      id: Date.now(),
+    };
+
+    setEmployees((prev) => [newEmployee, ...prev]);
+
+    setShowModal(false);
+    setFormData(initialForm);
+  };
+
+  // Delete employee
+  const handleDeleteEmployee = (id) => {
+    setEmployees((prev) =>
+      prev.filter((employee) => employee.id !== id)
+    );
+  };
+
+  // Search employee
+  const filteredEmployees = employees.filter((employee) =>
+    `${employee.name} ${employee.email} ${employee.department}`
+      .toLowerCase()
+      .includes(search.toLowerCase())
+  );
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] p-6 md:p-8 font-sans text-slate-800">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#F3F7F8] p-4 sm:p-6 lg:p-8">
 
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">
-              Employees
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Manage employees records, activity and day-to-day operations.
-            </p>
-          </div>
+      {/* HEADER */}
 
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition shadow-xs"
-            >
-              <FileText className="w-4 h-4 text-slate-500" />
-              Export
-            </button>
+      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#1e293b] text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition shadow-xs"
-            >
-              <Plus className="w-4 h-4" />
-              Add new
-            </button>
+        <div>
+          <h1 className="text-3xl font-bold text-[#173B57]">
+            Employees
+          </h1>
+
+          <p className="mt-2 text-sm text-slate-500">
+            Manage employee information and records.
+          </p>
+        </div>
+
+        {/* ADD NEW EMPLOYEE BUTTON */}
+
+        <button
+          type="button"
+          onClick={handleOpenModal}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2586A6] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1D6D89]"
+        >
+          <Plus size={18} />
+          Add New Employee
+        </button>
+
+      </div>
+
+      {/* EMPLOYEE COUNT */}
+
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-slate-500">
+                Total Employees
+              </p>
+
+              <h2 className="mt-2 text-3xl font-bold text-[#173B57]">
+                {employees.length}
+              </h2>
+            </div>
+
+            <Users size={28} className="text-[#2586A6]" />
           </div>
         </div>
 
-        {/* Summary Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {stats.map((stat, index) => {
-            const IconComponent = stat.icon;
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-sm text-slate-500">
+            Active Employees
+          </p>
 
-            return (
-              <div
-                key={index}
-                className="bg-white border border-slate-200/80 rounded-xl p-5 flex flex-col justify-between shadow-2xs"
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-xs font-medium text-slate-500">
-                      {stat.title}
-                    </p>
-
-                    <p className="text-2xl font-bold text-slate-900 mt-2">
-                      {stat.value}
-                    </p>
-                  </div>
-
-                  <div
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center ${stat.iconBg}`}
-                  >
-                    <IconComponent className={`w-4 h-4 ${stat.iconColor}`} />
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-400 mt-5">
-                  {stat.subtitle}
-                </p>
-              </div>
-            );
-          })}
+          <h2 className="mt-2 text-3xl font-bold text-emerald-600">
+            {employees.filter((e) => e.status === "Active").length}
+          </h2>
         </div>
 
-        {/* Main Content Card */}
-        <div className="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-hidden">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-sm text-slate-500">
+            Departments
+          </p>
 
-          {/* Filter Tabs */}
-          <div className="border-b border-slate-200 px-6 flex items-center gap-6">
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab;
+          <h2 className="mt-2 text-3xl font-bold text-purple-600">
+            {new Set(employees.map((e) => e.department)).size}
+          </h2>
+        </div>
 
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(tab);
-                    setCurrentPage(1);
-                  }}
-                  className={`py-4 text-sm font-medium border-b-2 transition-colors ${
-                    isActive
-                      ? 'border-slate-900 text-slate-900'
-                      : 'border-transparent text-slate-500 hover:text-slate-700'
-                  }`}
+      </div>
+
+      {/* EMPLOYEE TABLE */}
+
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+
+        {/* SEARCH */}
+
+        <div className="border-b border-slate-100 p-4">
+
+          <div className="flex w-full max-w-sm items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5">
+
+            <Search size={17} className="text-slate-400" />
+
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search employees..."
+              className="w-full text-sm outline-none"
+            />
+
+          </div>
+
+        </div>
+
+        {/* TABLE */}
+
+        <div className="w-full overflow-x-auto">
+
+          <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+
+            <thead className="bg-[#F3F7F8] text-slate-600">
+
+              <tr>
+                <th className="px-5 py-4 font-semibold">
+                  Employee
+                </th>
+
+                <th className="px-5 py-4 font-semibold">
+                  Department
+                </th>
+
+                <th className="px-5 py-4 font-semibold">
+                  Designation
+                </th>
+
+                <th className="px-5 py-4 font-semibold">
+                  Joining Date
+                </th>
+
+                <th className="px-5 py-4 font-semibold">
+                  Status
+                </th>
+
+                <th className="px-5 py-4 font-semibold">
+                  Actions
+                </th>
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              {filteredEmployees.map((employee) => (
+
+                <tr
+                  key={employee.id}
+                  className="border-t border-slate-100 transition hover:bg-slate-50"
                 >
-                  {tab}
-                </button>
-              );
-            })}
-          </div>
 
-          {/* Search and Filter Bar */}
-          <div className="p-6 flex flex-wrap items-center gap-3">
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <td className="px-5 py-4">
 
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder="Search employees..."
-                className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200"
-              />
-            </div>
+                    <p className="font-semibold text-[#173B57]">
+                      {employee.name}
+                    </p>
 
-            <div className="relative">
-              <select
-                value={recordFilter}
-                onChange={(e) => {
-                  setRecordFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="appearance-none bg-white border border-slate-200 rounded-lg pl-4 pr-9 py-2 text-sm text-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-200 cursor-pointer"
-              >
-                <option value="All records">All records</option>
-                <option value="Active">Active</option>
-                <option value="Completed">Completed</option>
-                <option value="In progress">In progress</option>
-                <option value="Review">Review</option>
-              </select>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {employee.email}
+                    </p>
 
-              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {employee.phone}
+                    </p>
 
-            <button
-              type="button"
-              onClick={handleClearFilters}
-              className="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition"
-            >
-              <XCircle className="w-4 h-4 text-slate-400" />
-              Clear filters
-            </button>
-          </div>
+                  </td>
 
-          {/* Data Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] text-left border-collapse">
-              <thead>
-                <tr className="border-y border-slate-100 bg-slate-50/40 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  <th className="py-3.5 px-6">Employee</th>
-                  <th className="py-3.5 px-4">Employee ID</th>
-                  <th className="py-3.5 px-4">Department</th>
-                  <th className="py-3.5 px-4">Branch</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-6">Actions</th>
+                  <td className="px-5 py-4 text-slate-600">
+                    {employee.department}
+                  </td>
+
+                  <td className="px-5 py-4 text-slate-600">
+                    {employee.designation}
+                  </td>
+
+                  <td className="px-5 py-4 text-slate-600">
+                    {employee.joiningDate || "-"}
+                  </td>
+
+                  <td className="px-5 py-4">
+
+                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                      {employee.status}
+                    </span>
+
+                  </td>
+
+                  <td className="px-5 py-4">
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteEmployee(employee.id)}
+                      className="rounded-lg p-2 text-red-500 transition hover:bg-red-50"
+                      title="Delete employee"
+                    >
+                      <Trash2 size={17} />
+                    </button>
+
+                  </td>
+
                 </tr>
-              </thead>
 
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {filteredRecords.length > 0 ? (
-                  filteredRecords.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-slate-50/70 transition-colors"
-                    >
-                      <td className="py-4 px-6 font-medium text-slate-700">
-                        {row.employee}
-                      </td>
-
-                      <td className="py-4 px-4 text-slate-500">
-                        {row.id}
-                      </td>
-
-                      <td className="py-4 px-4 text-slate-600">
-                        {row.department}
-                      </td>
-
-                      <td className="py-4 px-4 text-slate-500">
-                        {row.branch}
-                      </td>
-
-                      <td className="py-4 px-4">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium ${row.statusStyle}`}
-                        >
-                          {row.status}
-                        </span>
-                      </td>
-
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            className="px-3 py-1.5 border border-slate-200 rounded-md text-xs font-medium text-slate-600 hover:bg-slate-50 transition"
-                          >
-                            View details
-                          </button>
-
-                          <button
-                            type="button"
-                            title="Document"
-                            className="p-1.5 border border-slate-200 rounded-md text-slate-500 hover:bg-slate-50 transition"
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            title="Remove"
-                            className="p-1.5 border border-slate-200 rounded-md text-slate-500 hover:bg-slate-50 transition"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td
-                      colSpan="6"
-                      className="py-10 text-center text-sm text-slate-400"
-                    >
-                      No employee records found.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Table Footer and Pagination */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 border-t border-slate-100">
-            <p className="text-xs text-slate-400">
-              Showing {filteredRecords.length} of {records.length} records
-            </p>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setCurrentPage((p) => Math.max(1, p - 1))
-                }
-                className="px-3 py-1.5 border border-slate-200 rounded-md text-xs text-slate-600 hover:bg-slate-50 transition"
-              >
-                Previous
-              </button>
-
-              {[1, 2, 3].map((page) => (
-                <button
-                  type="button"
-                  key={page}
-                  onClick={() => setCurrentPage(page)}
-                  className={`w-8 h-8 rounded-md text-xs font-medium transition ${
-                    currentPage === page
-                      ? 'bg-[#1e293b] text-white'
-                      : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {page}
-                </button>
               ))}
 
+              {filteredEmployees.length === 0 && (
+
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-5 py-10 text-center text-slate-400"
+                  >
+                    No employees found.
+                  </td>
+                </tr>
+
+              )}
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </div>
+
+      {/* ADD EMPLOYEE MODAL */}
+
+      {showModal && (
+
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          onClick={handleCloseModal}
+        >
+
+          <div
+            className="w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+
+            {/* MODAL HEADER */}
+
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+
+              <div>
+                <h2 className="text-xl font-bold text-[#173B57]">
+                  Add New Employee
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  Enter employee details below.
+                </p>
+              </div>
+
               <button
                 type="button"
-                onClick={() =>
-                  setCurrentPage((p) => Math.min(3, p + 1))
-                }
-                className="px-3 py-1.5 border border-slate-200 rounded-md text-xs text-slate-600 hover:bg-slate-50 transition"
+                onClick={handleCloseModal}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
               >
-                Next
+                <X size={20} />
               </button>
+
             </div>
+
+            {/* FORM */}
+
+            <form onSubmit={handleAddEmployee}>
+
+              <div className="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2">
+
+                {/* NAME */}
+
+                <div className="sm:col-span-2">
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Full Name
+                  </label>
+
+                  <input
+                    required
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    placeholder="Enter full name"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-[#2586A6]"
+                  />
+                </div>
+
+                {/* EMAIL */}
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Email Address
+                  </label>
+
+                  <input
+                    required
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    placeholder="employee@example.com"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-[#2586A6]"
+                  />
+                </div>
+
+                {/* PHONE */}
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Phone Number
+                  </label>
+
+                  <input
+                    required
+                    type="tel"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    pattern="[0-9]{10}"
+                    maxLength={10}
+                    placeholder="10-digit mobile number"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-[#2586A6]"
+                  />
+                </div>
+
+                {/* DEPARTMENT */}
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Department
+                  </label>
+
+                  <select
+                    name="department"
+                    value={formData.department}
+                    onChange={handleChange}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#2586A6]"
+                  >
+                    <option value="Development">Development</option>
+                    <option value="HR">HR</option>
+                    <option value="Sales">Sales</option>
+                    <option value="Marketing">Marketing</option>
+                    <option value="Finance">Finance</option>
+                    <option value="Training">Training</option>
+                    <option value="Administration">Administration</option>
+                  </select>
+                </div>
+
+                {/* DESIGNATION */}
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Designation
+                  </label>
+
+                  <input
+                    required
+                    name="designation"
+                    value={formData.designation}
+                    onChange={handleChange}
+                    placeholder="Enter designation"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-[#2586A6]"
+                  />
+                </div>
+
+                {/* JOINING DATE */}
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Joining Date
+                  </label>
+
+                  <input
+                    type="date"
+                    name="joiningDate"
+                    value={formData.joiningDate}
+                    onChange={handleChange}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-[#2586A6]"
+                  />
+                </div>
+
+                {/* STATUS */}
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Status
+                  </label>
+
+                  <select
+                    name="status"
+                    value={formData.status}
+                    onChange={handleChange}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#2586A6]"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
+
+              </div>
+
+              {/* MODAL FOOTER */}
+
+              <div className="flex flex-col gap-3 border-t border-slate-100 px-6 py-4 sm:flex-row sm:justify-end">
+
+                <button
+                  type="button"
+                  onClick={handleCloseModal}
+                  className="rounded-lg border border-slate-200 px-5 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2586A6] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1D6D89]"
+                >
+                  <Plus size={17} />
+                  Save Employee
+                </button>
+
+              </div>
+
+            </form>
+
           </div>
 
         </div>
-      </div>
+
+      )}
+
     </div>
   );
 };

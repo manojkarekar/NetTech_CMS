@@ -66,6 +66,18 @@ INSTALLED_APPS = [
     'backend.apps.common',
     'backend.apps.branches',
     'backend.apps.accounts',
+    'backend.apps.students',
+    'backend.apps.courses',
+    'backend.apps.batches',
+    'backend.apps.attendance',
+    'backend.apps.examinations',
+    'backend.apps.studymaterials',
+    'backend.apps.assignment',
+    'backend.apps.doubtmanagement',
+    'backend.apps.leavemanagement',
+    'backend.apps.fees',
+    'backend.apps.certificates',
+    'backend.apps.notifications',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'

@@ -1,5 +1,5 @@
-
 import { useEffect, useMemo, useState } from "react";
+import branchService from "../../../Services/branchService";
 import {
   Plus,
   Search,
@@ -12,41 +12,63 @@ import {
   Trash2,
   Eye,
   X,
-  CheckCircle2,
-  AlertCircle,
+  EyeOff,
 } from "lucide-react";
-import {
-  createBranchRequest,
-  deleteBranchRequest,
-  listBranchesRequest,
-  updateBranchRequest,
-} from "../../../features/auth/api/authApi";
 
-// ================= FORM DEFAULTS =================
+// ================= EMPTY FORM =================
 
 const emptyForm = {
   name: "",
-  code: "",
   manager: "",
-  managerEmail: "",
-  managerPhone: "",
-  students: 0,
-  employees: 0,
-  revenue: 0,
+  email: "",
+  password: "",
+  confirmPassword: "",
   status: "Active",
 };
 
-const formatCurrency = (amount) =>
-  new Intl.NumberFormat("en-IN", {
+// ================= CURRENCY FORMAT =================
+
+const formatCurrency = (amount) => {
+  const numericAmount = Number(amount ?? 0);
+
+  return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(Number.isFinite(numericAmount) ? numericAmount : 0);
+};
+
+// ================= AUTO GENERATE BRANCH CODE =================
+
+const generateBranchCode = (branchName, branches) => {
+  const prefix =
+    branchName
+      .trim()
+      .replace(/[^a-zA-Z]/g, "")
+      .substring(0, 3)
+      .toUpperCase() || "BRN";
+
+  const existingCodes = branches.map((branch) => branch.code);
+
+  let number = branches.length + 1;
+  let code = `${prefix}-${String(number).padStart(3, "0")}`;
+
+  while (existingCodes.includes(code)) {
+    number++;
+    code = `${prefix}-${String(number).padStart(3, "0")}`;
+  }
+
+  return code;
+};
 
 // ================= MAIN COMPONENT =================
 
 function BranchManagement() {
   const [branches, setBranches] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState("");
+  const [saving, setSaving] = useState(false);
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
@@ -55,37 +77,83 @@ function BranchManagement() {
   const [editingBranch, setEditingBranch] = useState(null);
   const [viewBranch, setViewBranch] = useState(null);
   const [activeMenu, setActiveMenu] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState({ type: "", message: "" });
 
   const [form, setForm] = useState(emptyForm);
-
-  useEffect(() => {
-    let active = true;
-    listBranchesRequest()
-      .then((apiBranches) => {
-        if (!active || !Array.isArray(apiBranches)) return;
-        const mapped = apiBranches.map((b) => ({
-          id: b.id,
-          name: b.name,
-          code: b.code,
-          manager: b.manager || "Unassigned",
-          managerEmail: b.manager_email_display || "",
-          students: 0,
-          employees: 0,
-          revenue: 0,
-          status: b.status === "INACTIVE" ? "Inactive" : "Active",
-          isApi: true,
-        }));
-        setBranches(mapped);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+  const [formError, setFormError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] =
+    useState(false);
 
   const itemsPerPage = 6;
+
+  // Convert Django API fields/status values to the UI shape.
+  const mapBranchFromApi = (item) => ({
+    id: item.id,
+    name: item.name || "",
+    code: item.code || "",
+    manager: item.manager?.name || "Unassigned",
+    email: item.manager?.email || "",
+    students: item.students_count ?? item.students ?? 0,
+    employees: item.employees_count ?? item.employees ?? 0,
+    revenue: item.monthly_revenue ?? item.revenue ?? 0,
+    status: item.status === "INACTIVE" ? "Inactive" : "Active",
+    address: item.address || "",
+    phone: item.phone || "",
+  });
+
+  const loadBranches = async () => {
+    setLoading(true);
+    setPageError("");
+    try {
+      const response = await branchService.getBranches();
+      const results = Array.isArray(response) ? response : response?.results;
+      if (!Array.isArray(results)) {
+        throw new Error("Branch API returned an unexpected response format.");
+      }
+      setBranches(results.map(mapBranchFromApi));
+    } catch (error) {
+      setPageError(error.message || "Unable to load branches from backend.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+  let isMounted = true;
+
+  const fetchBranches = async () => {
+    setLoading(true);
+
+    try {
+      const response = await branchService.getBranches();
+
+      if (isMounted) {
+        const branches = Array.isArray(response)
+          ? response
+          : response.results || response.branches || [];
+
+        setBranches(branches);
+        setPageError("");
+      }
+    } catch (error) {
+      if (isMounted) {
+        setPageError(
+          error.message || "Unable to load branches from backend."
+        );
+      }
+    } finally {
+      if (isMounted) {
+        setLoading(false);
+      }
+    }
+  };
+
+  fetchBranches();
+
+  return () => {
+    isMounted = false;
+  };
+}, []);
 
   // ================= SEARCH AND FILTER =================
 
@@ -96,7 +164,8 @@ function BranchManagement() {
       const matchesSearch =
         branch.name.toLowerCase().includes(query) ||
         branch.code.toLowerCase().includes(query) ||
-        branch.manager.toLowerCase().includes(query);
+        branch.manager.toLowerCase().includes(query) ||
+        branch.email.toLowerCase().includes(query);
 
       const matchesStatus =
         statusFilter === "All" || branch.status === statusFilter;
@@ -114,144 +183,131 @@ function BranchManagement() {
     currentPage * itemsPerPage
   );
 
-  // ================= MODAL HANDLERS =================
+  // ================= OPEN ADD MODAL =================
 
   const openAddModal = () => {
     setEditingBranch(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm });
+    setFormError("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     setShowModal(true);
     setActiveMenu(null);
   };
 
+  // ================= OPEN EDIT MODAL =================
+
   const openEditModal = (branch) => {
     setEditingBranch(branch);
+
     setForm({
-      ...emptyForm,
-      ...branch,
-      managerEmail: branch.managerEmail || "",
-      managerPhone: branch.managerPhone || "",
+      name: branch.name,
+      manager: branch.manager,
+      email: branch.email,
+      password: "",
+      confirmPassword: "",
+      status: branch.status,
     });
+
+    setFormError("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     setShowModal(true);
     setActiveMenu(null);
   };
+
+  // ================= CLOSE MODAL =================
 
   const closeModal = () => {
     setShowModal(false);
     setEditingBranch(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm });
+    setFormError("");
   };
+
+  // ================= INPUT CHANGE =================
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
 
     setForm((prev) => ({
       ...prev,
-      [name]:
-        ["students", "employees", "revenue"].includes(name)
-          ? Number(value)
-          : value,
+      [name]: value,
     }));
   };
 
-  // ================= ADD / UPDATE BRANCH =================
+  // ================= CREATE / UPDATE BRANCH =================
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setFeedback({ type: "", message: "" });
-    setSubmitting(true);
+    setFormError("");
+    setPageError("");
+
+    const normalizedEmail = form.email.trim().toLowerCase();
+    if (!form.name.trim() || !form.manager.trim() || !normalizedEmail) {
+      setFormError("Branch name, manager name and email are required.");
+      return;
+    }
+
+    if (!editingBranch) {
+      if (form.password.length < 8) {
+        setFormError("Password must contain at least 8 characters.");
+        return;
+      }
+      if (form.password !== form.confirmPassword) {
+        setFormError("Password and Confirm Password do not match.");
+        return;
+      }
+    }
 
     const payload = {
       name: form.name.trim(),
-      code: form.code.trim().toUpperCase(),
+      code: editingBranch?.code || generateBranchCode(form.name, branches),
       status: form.status === "Inactive" ? "INACTIVE" : "ACTIVE",
       manager_name: form.manager.trim(),
-      manager_email: form.managerEmail.trim(),
-      manager_phone: form.managerPhone.trim(),
+      manager_email: normalizedEmail,
     };
 
+    // Backend serializer currently requires manager credentials on branch create.
+    if (!editingBranch) payload.manager_password = form.password;
+
+    setSaving(true);
     try {
       if (editingBranch) {
-        if (editingBranch.isApi) {
-          const updated = await updateBranchRequest(editingBranch.id, payload);
-          setBranches((prev) =>
-            prev.map((branch) =>
-              branch.id === editingBranch.id
-                ? {
-                    ...branch,
-                    ...form,
-                    code: updated.code,
-                    manager: updated.manager || form.manager,
-                    managerEmail: updated.manager_email_display || form.managerEmail,
-                  }
-                : branch
-            )
-          );
-        } else {
-          setBranches((prev) =>
-            prev.map((branch) =>
-              branch.id === editingBranch.id ? { ...branch, ...form } : branch
-            )
-          );
-        }
-        setFeedback({ type: "success", message: `Branch "${payload.name}" updated.` });
+        await branchService.updateBranch(editingBranch.id, {
+          name: payload.name,
+          status: payload.status,
+          manager_name: payload.manager_name,
+          manager_email: payload.manager_email,
+        });
       } else {
-        const created = await createBranchRequest(payload);
-        const newBranch = {
-          ...form,
-          id: created.id,
-          code: created.code,
-          manager: created.manager || form.manager,
-          managerEmail: created.manager_email_display || form.managerEmail,
-          isApi: true,
-        };
-        setBranches((prev) => {
-          const withoutSample = prev.some((b) => b.isApi) ? prev : [];
-          return [newBranch, ...withoutSample];
-        });
-        setCurrentPage(1);
-        setFeedback({
-          type: "success",
-          message: payload.manager_email
-            ? `Branch "${created.name}" created and welcome email sent to ${payload.manager_email} (default password: manager@123).`
-            : `Branch "${created.name}" created.`,
-        });
+        await branchService.createBranch(payload);
       }
+      await loadBranches();
+      setCurrentPage(1);
       closeModal();
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        message: err.message || "Could not save branch. Please check your inputs.",
-      });
+    } catch (error) {
+      setFormError(error.message || "Could not save branch. Please try again.");
     } finally {
-      setSubmitting(false);
+      setSaving(false);
     }
   };
 
   // ================= DELETE BRANCH =================
 
   const handleDelete = async (id) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this branch?"
-    );
-
+    const confirmed = window.confirm("Are you sure you want to delete this branch?");
     if (!confirmed) return;
 
-    const target = branches.find((b) => b.id === id);
-    if (target?.isApi) {
-      try {
-        await deleteBranchRequest(id);
-      } catch (err) {
-        setFeedback({ type: "error", message: err.message || "Failed to delete branch." });
-        return;
-      }
+    setPageError("");
+    try {
+      await branchService.deleteBranch(id);
+      await loadBranches();
+      setActiveMenu(null);
+      setViewBranch(null);
+    } catch (error) {
+      setPageError(error.message || "Could not delete branch.");
     }
-
-    setBranches((prev) =>
-      prev.filter((branch) => branch.id !== id)
-    );
-
-    setActiveMenu(null);
-    setViewBranch(null);
   };
 
   // ================= CSV EXPORT =================
@@ -261,6 +317,7 @@ function BranchManagement() {
       "Branch Name",
       "Branch Code",
       "Branch Manager",
+      "Branch Email",
       "Total Students",
       "Total Employees",
       "Monthly Revenue",
@@ -271,16 +328,14 @@ function BranchManagement() {
       branch.name,
       branch.code,
       branch.manager,
+      branch.email,
       branch.students,
       branch.employees,
       branch.revenue,
       branch.status,
     ]);
 
-    const csv = [
-      headers,
-      ...rows,
-    ]
+    const csv = [headers, ...rows]
       .map((row) =>
         row
           .map((value) => `"${String(value).replace(/"/g, '""')}"`)
@@ -302,7 +357,7 @@ function BranchManagement() {
     URL.revokeObjectURL(url);
   };
 
-  // ================= STYLES =================
+  // ================= INPUT STYLES =================
 
   const inputClass =
     "w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#27899F] focus:ring-2 focus:ring-[#27899F]/10";
@@ -317,6 +372,7 @@ function BranchManagement() {
       <div className="mx-auto max-w-[1600px]">
 
         {/* BREADCRUMB */}
+
         <div className="mb-6 flex items-center gap-2 text-xs text-slate-500">
           <span>Workspace</span>
           <span>›</span>
@@ -326,6 +382,7 @@ function BranchManagement() {
         </div>
 
         {/* PAGE HEADER */}
+
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[#193747]">
@@ -346,41 +403,24 @@ function BranchManagement() {
           </button>
         </div>
 
-        {feedback.message && (
-          <div
-            className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
-              feedback.type === "error"
-                ? "border-red-200 bg-red-50 text-red-700"
-                : "border-emerald-200 bg-emerald-50 text-emerald-800"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {feedback.type === "error" ? (
-                <AlertCircle size={16} />
-              ) : (
-                <CheckCircle2 size={16} />
-              )}
-              <span>{feedback.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFeedback({ type: "", message: "" })}
-              className="text-current opacity-70 hover:opacity-100"
-            >
-              <X size={14} />
-            </button>
+        {pageError && (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {pageError}
+            <button onClick={loadBranches} className="ml-3 font-semibold underline">Retry</button>
           </div>
         )}
 
-        {/* BRANCH TABLE CONTAINER */}
+        {/* TABLE CONTAINER */}
+
         <div className="overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm">
 
-          {/* SEARCH, FILTER AND EXPORT */}
-          <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-3 sm:flex-row sm:items-center">
+          {/* SEARCH / FILTER / EXPORT */}
 
+          <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-3 sm:flex-row sm:items-center">
             <div className="flex flex-col gap-2 sm:flex-row">
 
               {/* SEARCH */}
+
               <div className="relative">
                 <Search
                   size={15}
@@ -400,6 +440,7 @@ function BranchManagement() {
               </div>
 
               {/* STATUS FILTER */}
+
               <div className="relative">
                 <select
                   value={statusFilter}
@@ -422,6 +463,7 @@ function BranchManagement() {
             </div>
 
             {/* EXPORT */}
+
             <button
               onClick={handleExport}
               className="flex h-[38px] items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
@@ -431,10 +473,10 @@ function BranchManagement() {
             </button>
           </div>
 
-          {/* TABLE */}
+          {/* BRANCH TABLE */}
+
           <div className="overflow-x-auto">
             <table className="w-full min-w-[950px] border-collapse text-left">
-
               <thead>
                 <tr className="border-b border-slate-200 bg-[#F6F9FA]">
                   {[
@@ -458,7 +500,10 @@ function BranchManagement() {
               </thead>
 
               <tbody className="divide-y divide-slate-200">
-                {paginatedBranches.map((branch) => (
+                {loading && (
+                  <tr><td colSpan="8" className="px-4 py-12 text-center text-sm text-slate-500">Loading branches from backend...</td></tr>
+                )}
+                {!loading && paginatedBranches.map((branch) => (
                   <tr
                     key={branch.id}
                     className="transition hover:bg-[#F8FAFA]"
@@ -472,11 +517,13 @@ function BranchManagement() {
                     </td>
 
                     <td className="px-3 py-3.5 text-xs text-slate-600 sm:px-4">
-                      {branch.manager}
+                      {typeof branch.manager === "object"
+  ? branch.manager?.name || branch.manager?.email || "Unassigned"
+  : branch.manager || "Unassigned"}
                     </td>
 
                     <td className="px-3 py-3.5 text-xs text-slate-600 sm:px-4">
-                      {branch.students.toLocaleString("en-IN")}
+                      {(Number(branch.students) || 0).toLocaleString("en-IN")}
                     </td>
 
                     <td className="px-3 py-3.5 text-xs text-slate-600 sm:px-4">
@@ -507,10 +554,12 @@ function BranchManagement() {
                     </td>
 
                     {/* ACTION MENU */}
+
                     <td className="relative px-3 py-3.5 text-center sm:px-4">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
+
                           setActiveMenu(
                             activeMenu === branch.id
                               ? null
@@ -559,7 +608,7 @@ function BranchManagement() {
                   </tr>
                 ))}
 
-                {paginatedBranches.length === 0 && (
+                {!loading && paginatedBranches.length === 0 && (
                   <tr>
                     <td
                       colSpan="8"
@@ -574,8 +623,8 @@ function BranchManagement() {
           </div>
 
           {/* PAGINATION */}
-          <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-3 py-3 sm:flex-row sm:items-center sm:px-4">
 
+          <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-3 py-3 sm:flex-row sm:items-center sm:px-4">
             <p className="text-xs text-slate-500">
               Showing{" "}
               {filteredBranches.length === 0
@@ -622,22 +671,26 @@ function BranchManagement() {
         </div>
 
         {/* FOOTER */}
+
         <p className="mt-5 text-xs text-slate-500">
-          Nettech India Institute · Sample data · Changes last for this session only
+          Nettech India Institute · Branch records loaded from backend
         </p>
       </div>
 
-      {/* ================= ADD / EDIT MODAL ================= */}
+      {/* ================= ADD / EDIT BRANCH MODAL ================= */}
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
           <div className="w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-xl">
+
+            {/* MODAL HEADER */}
 
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <div>
                 <h2 className="text-lg font-bold text-[#203D4C]">
                   {editingBranch ? "Edit Branch" : "Add New Branch"}
                 </h2>
+
                 <p className="mt-1 text-xs text-slate-500">
                   Enter the branch information below.
                 </p>
@@ -651,12 +704,21 @@ function BranchManagement() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 p-5">
+            {/* MODAL FORM */}
+
+            <form
+              onSubmit={handleSubmit}
+              className="max-h-[80vh] space-y-4 overflow-y-auto p-5"
+            >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+                {/* BRANCH NAME */}
+
                 <div>
                   <label className="text-xs font-semibold text-slate-700">
                     Branch Name *
                   </label>
+
                   <input
                     name="name"
                     value={form.name}
@@ -667,120 +729,164 @@ function BranchManagement() {
                   />
                 </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">
-                    Branch Code *
-                  </label>
-                  <input
-                    name="code"
-                    value={form.code}
-                    onChange={handleInputChange}
-                    placeholder="Example: THN"
-                    className={inputClass + " mt-1.5"}
-                    required
-                  />
-                </div>
+                {/* BRANCH MANAGER */}
 
                 <div>
                   <label className="text-xs font-semibold text-slate-700">
-                    Branch Manager *
+                    Branch Manager Name *
                   </label>
+
                   <input
                     name="manager"
                     value={form.manager}
                     onChange={handleInputChange}
-                    placeholder="Manager name"
+                    placeholder="Enter branch manager name"
                     className={inputClass + " mt-1.5"}
                     required
                   />
                 </div>
 
-                <div>
+                {/* BRANCH EMAIL */}
+
+                <div className="sm:col-span-2">
                   <label className="text-xs font-semibold text-slate-700">
-                    Manager Email *
+                    Branch Email *
                   </label>
+
                   <input
                     type="email"
-                    name="managerEmail"
-                    value={form.managerEmail}
+                    name="email"
+                    value={form.email}
                     onChange={handleInputChange}
-                    placeholder="manager@nettechindia.in"
+                    placeholder="branch@nettech.com"
                     className={inputClass + " mt-1.5"}
-                    required={!editingBranch}
+                    autoComplete="email"
+                    required
                   />
                 </div>
 
-                <div>
+                {/* PASSWORD */}
+
+                {!editingBranch && (
+                  <>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-700">
+                        Password *
+                      </label>
+
+                      <div className="relative mt-1.5">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          name="password"
+                          value={form.password}
+                          onChange={handleInputChange}
+                          placeholder="Create password"
+                          className={inputClass + " pr-10"}
+                          minLength={8}
+                          autoComplete="new-password"
+                          required
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowPassword((prev) => !prev)
+                          }
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
+                        >
+                          {showPassword ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      </div>
+
+                      <p className="mt-1 text-[10px] text-slate-500">
+                        Minimum 8 characters.
+                      </p>
+                    </div>
+
+                    {/* CONFIRM PASSWORD */}
+
+                    <div>
+                      <label className="text-xs font-semibold text-slate-700">
+                        Confirm Password *
+                      </label>
+
+                      <div className="relative mt-1.5">
+                        <input
+                          type={
+                            showConfirmPassword
+                              ? "text"
+                              : "password"
+                          }
+                          name="confirmPassword"
+                          value={form.confirmPassword}
+                          onChange={handleInputChange}
+                          placeholder="Confirm password"
+                          className={inputClass + " pr-10"}
+                          minLength={8}
+                          autoComplete="new-password"
+                          required
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowConfirmPassword((prev) => !prev)
+                          }
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
+                        >
+                          {showConfirmPassword ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* BRANCH CODE AUTO GENERATED */}
+
+                <div className="sm:col-span-2">
                   <label className="text-xs font-semibold text-slate-700">
-                    Manager Phone
+                    Branch Code
                   </label>
+
                   <input
-                    type="tel"
-                    name="managerPhone"
-                    value={form.managerPhone}
-                    onChange={handleInputChange}
-                    placeholder="+91 98765 43210"
-                    className={inputClass + " mt-1.5"}
+                    type="text"
+                    value={
+                      editingBranch
+                        ? editingBranch.code
+                        : form.name.trim()
+                        ? generateBranchCode(form.name, branches)
+                        : "Generated automatically"
+                    }
+                    readOnly
+                    className={
+                      inputClass +
+                      " mt-1.5 cursor-not-allowed bg-slate-50 font-semibold text-[#217C91]"
+                    }
                   />
-                </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">
-                    Total Students
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    name="students"
-                    value={form.students}
-                    onChange={handleInputChange}
-                    className={inputClass + " mt-1.5"}
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">
-                    Total Employees
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    name="employees"
-                    value={form.employees}
-                    onChange={handleInputChange}
-                    className={inputClass + " mt-1.5"}
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">
-                    Monthly Revenue (₹)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    name="revenue"
-                    value={form.revenue}
-                    onChange={handleInputChange}
-                    className={inputClass + " mt-1.5"}
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">
-                    Status
-                  </label>
-                  <select
-                    name="status"
-                    value={form.status}
-                    onChange={handleInputChange}
-                    className={inputClass + " mt-1.5"}
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </select>
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    Branch code is generated automatically from the branch name.
+                  </p>
                 </div>
               </div>
+
+              {/* ERROR MESSAGE */}
+
+              {formError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+                  {formError}
+                </div>
+              )}
+
+              {/* MODAL FOOTER */}
 
               <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
                 <button
@@ -793,14 +899,10 @@ function BranchManagement() {
 
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="rounded-lg bg-[#217C91] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A] disabled:opacity-60"
+                  disabled={saving}
+                  className="rounded-lg bg-[#217C91] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A]"
                 >
-                  {submitting
-                    ? "Saving..."
-                    : editingBranch
-                    ? "Save Changes"
-                    : "Create Branch"}
+                  {saving ? "Saving..." : editingBranch ? "Save Changes" : "Create Branch"}
                 </button>
               </div>
             </form>
@@ -813,11 +915,15 @@ function BranchManagement() {
       {viewBranch && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
           <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
+
+            {/* VIEW HEADER */}
+
             <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div>
                 <h2 className="font-bold text-[#203D4C]">
                   Branch Details
                 </h2>
+
                 <p className="mt-1 text-xs text-slate-500">
                   Branch information
                 </p>
@@ -831,11 +937,14 @@ function BranchManagement() {
               </button>
             </div>
 
+            {/* VIEW DETAILS */}
+
             <div className="space-y-4 p-5">
               {[
                 ["Branch Name", viewBranch.name],
                 ["Branch Code", viewBranch.code],
                 ["Branch Manager", viewBranch.manager],
+                ["Branch Email", viewBranch.email],
                 ["Total Students", viewBranch.students],
                 ["Total Employees", viewBranch.employees],
                 ["Monthly Revenue", formatCurrency(viewBranch.revenue)],
@@ -846,12 +955,15 @@ function BranchManagement() {
                   className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 text-sm"
                 >
                   <span className="text-slate-500">{label}</span>
+
                   <span className="text-right font-semibold text-slate-800">
                     {value}
                   </span>
                 </div>
               ))}
             </div>
+
+            {/* VIEW FOOTER */}
 
             <div className="flex justify-end border-t border-slate-100 p-5">
               <button

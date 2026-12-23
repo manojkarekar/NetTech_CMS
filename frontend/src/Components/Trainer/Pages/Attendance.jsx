@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 
 // ================= DEMO DATA =================
 
@@ -44,7 +44,7 @@ const studentNames = [
 
 // ================= COMPONENT =================
 
-const  Attendance = () => {
+const Attendance = () => {
   const [selectedBatch, setSelectedBatch] = useState("FSD-101");
 
   const [attendanceDate, setAttendanceDate] = useState(
@@ -61,7 +61,33 @@ const  Attendance = () => {
 
   const [saved, setSaved] = useState(false);
 
-  // Update individual attendance
+  // ================= PAGINATION =================
+
+  const studentsPerPage = 5;
+
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalStudents = students.length;
+
+  const totalPages = Math.ceil(
+    totalStudents / studentsPerPage
+  );
+
+  const startIndex =
+    (currentPage - 1) * studentsPerPage;
+
+  const endIndex = Math.min(
+    startIndex + studentsPerPage,
+    totalStudents
+  );
+
+  const currentStudents = students.slice(
+    startIndex,
+    endIndex
+  );
+
+  // ================= UPDATE STATUS =================
+
   const handleStatusChange = (studentId, status) => {
     setStudents((prev) =>
       prev.map((student) =>
@@ -74,7 +100,8 @@ const  Attendance = () => {
     setSaved(false);
   };
 
-  // Mark all students present
+  // ================= MARK ALL PRESENT =================
+
   const handleMarkAllPresent = () => {
     setStudents((prev) =>
       prev.map((student) => ({
@@ -86,12 +113,13 @@ const  Attendance = () => {
     setSaved(false);
   };
 
-  // Save attendance demo
+  // ================= SAVE ATTENDANCE =================
+
   const handleSaveAttendance = () => {
     const attendanceData = {
       batch: selectedBatch,
       date: attendanceDate,
-      students: students,
+      students,
     };
 
     console.log("Attendance Saved:", attendanceData);
@@ -99,17 +127,41 @@ const  Attendance = () => {
     setSaved(true);
   };
 
-  // const selectedBatchInfo = batches.find(
-  //   (batch) => batch.id === selectedBatch
-  // );
+  // ================= PAGE NAVIGATION =================
+
+  const handlePageChange = (page) => {
+    if (page < 1 || page > totalPages) return;
+
+    setCurrentPage(page);
+  };
+
+  // ================= SUMMARY =================
+
+  const presentCount = students.filter(
+    (student) => student.status === "Present"
+  ).length;
+
+  const absentCount = students.filter(
+    (student) => student.status === "Absent"
+  ).length;
+
+  const lateCount = students.filter(
+    (student) => student.status === "Late"
+  ).length;
+
+  const leaveCount = students.filter(
+    (student) => student.status === "Leave"
+  ).length;
+
+  // ================= UI =================
 
   return (
-    <div className="min-h-full bg-[#f3f7f8] p-4 sm:p-6 lg:p-8 text-[#263746]">
+    <div className="min-h-full bg-[#f3f7f8] p-4 text-[#263746] sm:p-6 lg:p-8">
 
       {/* ================= HEADER ================= */}
 
       <div className="mb-5">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
           Attendance
         </h1>
 
@@ -122,7 +174,7 @@ const  Attendance = () => {
 
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
 
-        {/* FILTERS */}
+        {/* ================= FILTERS ================= */}
 
         <div className="flex flex-wrap items-end gap-3 p-4 sm:p-5">
 
@@ -137,6 +189,7 @@ const  Attendance = () => {
               value={selectedBatch}
               onChange={(e) => {
                 setSelectedBatch(e.target.value);
+                setCurrentPage(1);
                 setSaved(false);
               }}
               className="h-10 min-w-[180px] rounded-lg border border-gray-200 bg-white px-3 text-sm outline-none transition focus:border-[#23778b] focus:ring-2 focus:ring-[#23778b]/10"
@@ -172,14 +225,14 @@ const  Attendance = () => {
           <button
             type="button"
             onClick={handleMarkAllPresent}
-            className="h-10 rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-[#236779] transition hover:bg-[#eaf5f7] hover:border-[#23778b]"
+            className="h-10 rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-[#236779] transition hover:border-[#23778b] hover:bg-[#eaf5f7]"
           >
             Mark all present
           </button>
 
         </div>
 
-        {/* TABLE */}
+        {/* ================= TABLE ================= */}
 
         <div className="w-full overflow-x-auto">
 
@@ -202,11 +255,12 @@ const  Attendance = () => {
             </thead>
 
             <tbody>
-              {students.map((student) => (
+              {currentStudents.map((student) => (
                 <tr
                   key={student.id}
                   className="border-t border-gray-200 transition hover:bg-[#f8fbfc]"
                 >
+
                   {/* Student ID */}
 
                   <td className="px-4 py-3.5 text-gray-600 sm:px-5">
@@ -246,6 +300,7 @@ const  Attendance = () => {
                       <option value="Leave">Leave</option>
                     </select>
                   </td>
+
                 </tr>
               ))}
             </tbody>
@@ -254,29 +309,113 @@ const  Attendance = () => {
 
         </div>
 
-        {/* FOOTER */}
+        {/* ================= PAGINATION ================= */}
+
+        <div className="flex flex-col gap-4 border-t border-gray-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+
+          {/* Showing Students */}
+
+          <p className="text-sm text-gray-500">
+            Showing{" "}
+            <span className="font-medium text-[#263746]">
+              {totalStudents === 0 ? 0 : startIndex + 1}
+            </span>
+            {" - "}
+            <span className="font-medium text-[#263746]">
+              {endIndex}
+            </span>
+            {" of "}
+            <span className="font-medium text-[#263746]">
+              {totalStudents}
+            </span>
+            {" students"}
+          </p>
+
+          {/* Pagination Buttons */}
+
+          <div className="flex flex-wrap items-center gap-2">
+
+            {/* Previous */}
+
+            <button
+              type="button"
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={currentPage === 1}
+              className="flex h-9 items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-600 transition hover:bg-[#eaf5f7] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft size={16} />
+              Previous
+            </button>
+
+            {/* Page Numbers */}
+
+            {Array.from(
+              { length: totalPages },
+              (_, index) => index + 1
+            ).map((page) => (
+              <button
+                key={page}
+                type="button"
+                onClick={() => handlePageChange(page)}
+                className={`flex h-9 w-9 items-center justify-center rounded-lg border text-sm font-medium transition ${
+                  currentPage === page
+                    ? "border-[#216f82] bg-[#216f82] text-white"
+                    : "border-gray-200 bg-white text-gray-600 hover:bg-[#eaf5f7]"
+                }`}
+              >
+                {page}
+              </button>
+            ))}
+
+            {/* Next */}
+
+            <button
+              type="button"
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              className="flex h-9 items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-600 transition hover:bg-[#eaf5f7] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+              <ChevronRight size={16} />
+            </button>
+
+          </div>
+
+        </div>
+
+        {/* ================= FOOTER ================= */}
 
         <div className="flex flex-col gap-4 border-t border-gray-200 p-4 sm:p-5">
 
+          {/* Attendance Summary */}
+
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500">
+
             <span>
               {students.length} students
             </span>
 
             <div className="flex flex-wrap gap-3">
               <span className="text-emerald-700">
-                Present: {students.filter((s) => s.status === "Present").length}
+                Present: {presentCount}
               </span>
 
               <span className="text-red-600">
-                Absent: {students.filter((s) => s.status === "Absent").length}
+                Absent: {absentCount}
               </span>
 
               <span className="text-amber-600">
-                Late: {students.filter((s) => s.status === "Late").length}
+                Late: {lateCount}
+              </span>
+
+              <span className="text-blue-600">
+                Leave: {leaveCount}
               </span>
             </div>
+
           </div>
+
+          {/* Save Attendance */}
 
           <div className="flex flex-wrap items-center gap-3">
 
@@ -315,6 +454,6 @@ const  Attendance = () => {
 
     </div>
   );
-}
+};
 
 export default Attendance;

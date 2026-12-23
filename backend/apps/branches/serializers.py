@@ -1,18 +1,31 @@
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from rest_framework import serializers
 
-from backend.apps.accounts.models import Role
-from backend.apps.accounts.services import provision_user_with_role
 from backend.apps.branches.models import Branch
+from backend.apps.accounts.models import Role, UserBranchRole
+
+User = get_user_model()
 
 
 class BranchSerializer(serializers.ModelSerializer):
-    manager_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
-    manager_email = serializers.EmailField(write_only=True, required=False, allow_blank=True)
-    manager_phone = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    manager_name = serializers.CharField(
+        write_only=True,
+        required=False,
+    )
+    manager_email = serializers.EmailField(
+        write_only=True,
+        required=False,
+    )
+    manager_password = serializers.CharField(
+        write_only=True,
+        required=False,
+        trim_whitespace=False,
+    )
 
-    manager = serializers.SerializerMethodField(read_only=True)
-    manager_email_display = serializers.SerializerMethodField(read_only=True)
+    manager = serializers.SerializerMethodField()
 
     class Meta:
         model = Branch
@@ -24,65 +37,95 @@ class BranchSerializer(serializers.ModelSerializer):
             "phone",
             "status",
             "manager",
-            "manager_email_display",
             "manager_name",
             "manager_email",
-            "manager_phone",
-            "created_at",
-            "updated_at",
+            "manager_password",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
-
-    def _get_manager_assignment(self, obj):
-        for ubr in obj.user_branch_roles.all():
-            if ubr.is_active and ubr.role.code == Role.Code.BRANCH_MANAGER:
-                return ubr
-        return None
 
     def get_manager(self, obj):
-        ubr = self._get_manager_assignment(obj)
-        if not ubr:
-            return ""
-        return ubr.user.full_name or ubr.user.email
+        assignment = (
+            UserBranchRole.objects
+            .filter(
+                branch=obj,
+                role__code=Role.Code.BRANCH_MANAGER,
+                is_active=True,
+            )
+            .select_related("user")
+            .first()
+        )
 
-    def get_manager_email_display(self, obj):
-        ubr = self._get_manager_assignment(obj)
-        return ubr.user.email if ubr else ""
+        if not assignment:
+            return None
+
+        return {
+            "id": assignment.user.id,
+            "name": assignment.user.full_name,
+            "email": assignment.user.email,
+        }
+
+    def validate(self, attrs):
+        manager_name = attrs.get("manager_name")
+        manager_email = attrs.get("manager_email")
+        manager_password = attrs.get("manager_password")
+
+        if self.instance is None:
+            if not manager_name or not manager_email or not manager_password:
+                raise serializers.ValidationError({
+                    "manager": (
+                        "Manager name, email and password "
+                        "are required when creating a branch."
+                    )
+                })
+
+            if User.objects.filter(email__iexact=manager_email).exists():
+                raise serializers.ValidationError({
+                    "manager_email": "This email already has an account."
+                })
+
+            validate_password(manager_password)
+
+        return attrs
 
     @transaction.atomic
     def create(self, validated_data):
-        manager_name = validated_data.pop("manager_name", "").strip()
-        manager_email = validated_data.pop("manager_email", "").strip()
-        manager_phone = validated_data.pop("manager_phone", "").strip()
+        manager_name = validated_data.pop("manager_name")
+        manager_email = validated_data.pop("manager_email")
+        manager_password = validated_data.pop("manager_password")
 
-        branch = super().create(validated_data)
+        branch = Branch.objects.create(**validated_data)
 
-        if manager_email:
-            user, _assignment, _pwd, _is_new = provision_user_with_role(
-                email=manager_email,
-                full_name=manager_name,
-                phone=manager_phone,
-                role_code=Role.Code.BRANCH_MANAGER,
-                branch=branch,
-                send_email=True,
-            )
+        manager = User.objects.create_user(
+            email=manager_email,
+            password=manager_password,
+            full_name=manager_name,
+            is_active=True,
+        )
+
+        role, _ = Role.objects.get_or_create(
+            code=Role.Code.BRANCH_MANAGER,
+            defaults={
+                "name": "Branch Manager",
+                "description": "Manages an assigned institute branch.",
+                "is_active": True,
+            },
+        )
+
+        UserBranchRole.objects.create(
+            user=manager,
+            branch=branch,
+            role=role,
+            is_active=True,
+        )
+
         return branch
 
-    @transaction.atomic
     def update(self, instance, validated_data):
-        manager_name = validated_data.pop("manager_name", "").strip()
-        manager_email = validated_data.pop("manager_email", "").strip()
-        manager_phone = validated_data.pop("manager_phone", "").strip()
+        validated_data.pop("manager_name", None)
+        validated_data.pop("manager_email", None)
+        validated_data.pop("manager_password", None)
 
-        branch = super().update(instance, validated_data)
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
 
-        if manager_email:
-            user, _assignment, _pwd, _is_new = provision_user_with_role(
-                email=manager_email,
-                full_name=manager_name,
-                phone=manager_phone,
-                role_code=Role.Code.BRANCH_MANAGER,
-                branch=branch,
-                send_email=True,
-            )
-        return branch
+        instance.save()
+        return instance

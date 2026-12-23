@@ -1,6 +1,10 @@
+
 from django.urls import path
 
-from backend.apps.branches.views import BranchDetailView, BranchListCreateView
+from backend.apps.branches.views import (
+    BranchListCreateView,
+    BranchDetailView,
+)
 
 urlpatterns = [
     path("", BranchListCreateView.as_view(), name="branch-list-create"),
