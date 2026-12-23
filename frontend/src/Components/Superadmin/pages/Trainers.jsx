@@ -13,7 +13,14 @@ import {
   Pencil,
   Trash2,
   X,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
+import {
+  listBranchesRequest,
+  listUsersByRoleRequest,
+  provisionRoleForBranch,
+} from "../../../features/auth/api/authApi";
 
 // ================= SAMPLE TRAINER DATA =================
 
@@ -85,7 +92,7 @@ const emptyForm = {
 
 // ================= TRAINER MODAL =================
 
-function TrainerModal({ show, onClose, onSave, editingTrainer }) {
+function TrainerModal({ show, onClose, onSave, editingTrainer, branchOptions }) {
   const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
@@ -161,14 +168,17 @@ function TrainerModal({ show, onClose, onSave, editingTrainer }) {
                 onChange={handleChange}
                 className={inputClass}
               >
-                {[
-                  "Thane",
-                  "Andheri",
-                  "Borivali",
-                  "Dadar",
-                  "Navi Mumbai",
-                  "Panvel",
-                ].map((branch) => (
+                {(branchOptions && branchOptions.length > 0
+                  ? branchOptions.map((b) => b.name)
+                  : [
+                      "Thane",
+                      "Andheri",
+                      "Borivali",
+                      "Dadar",
+                      "Navi Mumbai",
+                      "Panvel",
+                    ]
+                ).map((branch) => (
                   <option key={branch} value={branch}>
                     {branch}
                   </option>
@@ -294,7 +304,9 @@ function StatusBadge({ status }) {
 // ================= MAIN TRAINERS COMPONENT =================
 
 function Trainers() {
-  const [trainers, setTrainers] = useState(initialTrainers);
+  const [trainers, setTrainers] = useState([]);
+  const [apiBranches, setApiBranches] = useState([]);
+  const [feedback, setFeedback] = useState({ type: "", message: "" });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
@@ -305,6 +317,30 @@ function Trainers() {
   const [activeMenu, setActiveMenu] = useState(null);
 
   const itemsPerPage = 7;
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([listBranchesRequest(), listUsersByRoleRequest(["TRAINER"])])
+      .then(([branchList, trainerUsers]) => {
+        if (!active) return;
+        if (Array.isArray(branchList)) setApiBranches(branchList);
+        setTrainers(
+          trainerUsers.map((u) => ({
+            id: u.id,
+            name: u.full_name || u.email,
+            branch: u.roles?.[0]?.branch_name || "Unassigned",
+            specialization: "—",
+            batch: "—",
+            email: u.email,
+            status: u.is_active ? "Active" : "Inactive",
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // SEARCH AND FILTER
 
@@ -357,7 +393,9 @@ function Trainers() {
 
   // SAVE TRAINER
 
-  const handleSaveTrainer = (form) => {
+  const handleSaveTrainer = async (form) => {
+    setFeedback({ type: "", message: "" });
+
     if (editingTrainer) {
       setTrainers((prev) =>
         prev.map((trainer) =>
@@ -366,14 +404,31 @@ function Trainers() {
             : trainer
         )
       );
-    } else {
-      setTrainers((prev) => [
-        ...prev,
-        { ...form, id: Date.now() },
-      ]);
-      setCurrentPage(1);
+      closeModal();
+      return;
     }
 
+    try {
+      const res = await provisionRoleForBranch({
+        branches: apiBranches,
+        branchName: form.branch,
+        email: form.email,
+        fullName: form.name,
+        roleCode: "TRAINER",
+      });
+      setFeedback({ type: res.ok ? "success" : "error", message: res.message });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message: err.message || "Trainer added to list, but failed to send welcome email.",
+      });
+    }
+
+    setTrainers((prev) => [
+      { ...form, id: Date.now() },
+      ...prev,
+    ]);
+    setCurrentPage(1);
     closeModal();
   };
 
@@ -470,6 +525,24 @@ function Trainers() {
             Add Trainer
           </button>
         </div>
+
+        {feedback.message && (
+          <div
+            className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+              feedback.type === "error"
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {feedback.type === "error" ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
+              <span>{feedback.message}</span>
+            </div>
+            <button type="button" onClick={() => setFeedback({ type: "", message: "" })}>
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
         {/* TRAINERS TABLE */}
 
@@ -715,6 +788,7 @@ function Trainers() {
         onClose={closeModal}
         onSave={handleSaveTrainer}
         editingTrainer={editingTrainer}
+        branchOptions={apiBranches}
       />
 
       {/* VIEW TRAINER MODAL */}

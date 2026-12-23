@@ -40,24 +40,31 @@ class HasPermission(BasePermission):
         )
 
 
+def scope_queryset_to_user(qs, user, branch_field="branch_id"):
+    """Filter a queryset to the user's active assigned branches unless global admin."""
+    if user.is_superuser:
+        return qs
+
+    active_roles = get_active_branch_roles(user)
+    if active_roles.filter(
+        role__code=Role.Code.SUPER_ADMIN, branch__isnull=True
+    ).exists():
+        return qs
+
+    branch_ids = active_roles.filter(branch__isnull=False).values_list(
+        "branch_id", flat=True
+    )
+    return qs.filter(**{f"{branch_field}__in": branch_ids})
+
+
 class BranchScopedQuerysetMixin:
     """Restricts querysets to the authenticated user's active assigned branches."""
 
     branch_field = "branch_id"
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        user = self.request.user
-        if user.is_superuser:
-            return qs
-
-        active_roles = get_active_branch_roles(user)
-        if active_roles.filter(
-            role__code=Role.Code.SUPER_ADMIN, branch__isnull=True
-        ).exists():
-            return qs
-
-        branch_ids = active_roles.filter(branch__isnull=False).values_list(
-            "branch_id", flat=True
-        )
-        return qs.filter(**{f"{self.branch_field}__in": branch_ids})
+        if hasattr(super(), "get_queryset"):
+            qs = super().get_queryset()
+        else:
+            qs = self.queryset.all()
+        return scope_queryset_to_user(qs, self.request.user, self.branch_field)

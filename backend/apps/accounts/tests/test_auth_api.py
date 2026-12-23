@@ -177,3 +177,81 @@ class AuthAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(login_resp.status_code, status.HTTP_200_OK)
+        self.assertTrue(len(mail.outbox[0].alternatives) > 0)
+
+    def test_superadmin_create_branch_provisions_manager_and_sends_welcome_email(self):
+        admin = User.objects.create_superuser(
+            email="superadmin@nettech.in",
+            password="AdminPassword123!",
+        )
+        self.client.force_authenticate(user=admin)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(
+                reverse("branch-list-create"),
+                {
+                    "name": "Borivali",
+                    "code": "BOR",
+                    "status": "ACTIVE",
+                    "manager_name": "Amit Deshmukh",
+                    "manager_email": "amit.manager@nettech.in",
+                    "manager_phone": "+91 9876500001",
+                },
+                format="json",
+            )
+
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp.data["manager"], "Amit Deshmukh")
+        self.assertEqual(resp.data["manager_email_display"], "amit.manager@nettech.in")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("manager@123", mail.outbox[0].body)
+        self.assertIn("/reset-password?uid=", mail.outbox[0].body)
+
+        self.client.force_authenticate(user=None)
+        mgr_login = self.client.post(
+            self.login_url,
+            {"email": "amit.manager@nettech.in", "password": "manager@123"},
+            format="json",
+        )
+        self.assertEqual(mgr_login.status_code, status.HTTP_200_OK)
+        self.assertEqual(mgr_login.data["user"]["roles"][0]["role_code"], Role.Code.BRANCH_MANAGER)
+
+    def test_provision_hr_role_with_default_password_and_welcome_email(self):
+        admin = User.objects.create_superuser(
+            email="superadmin2@nettech.in",
+            password="AdminPassword123!",
+        )
+        self.client.force_authenticate(user=admin)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(
+                reverse("auth-users"),
+                {
+                    "email": "neha.hr@nettech.in",
+                    "full_name": "Neha Kulkarni",
+                    "role_code": Role.Code.HR,
+                    "branch_id": self.branch.id,
+                },
+                format="json",
+            )
+
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp.data["assigned_role"], Role.Code.HR)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("hr@123", mail.outbox[0].body)
+
+    def test_get_branches_scoped_for_superadmin_and_manager(self):
+        other_branch = Branch.objects.create(code="THN", name="Thane Branch")
+        admin = User.objects.create_superuser(
+            email="superadmin3@nettech.in",
+            password="AdminPassword123!",
+        )
+        self.client.force_authenticate(user=admin)
+        admin_resp = self.client.get(reverse("branch-list-create"))
+        self.assertEqual(admin_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(admin_resp.data), 2)
+
+        self.client.force_authenticate(user=self.user)
+        mgr_resp = self.client.get(reverse("branch-list-create"))
+        self.assertEqual(mgr_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual([b["code"] for b in mgr_resp.data], ["ANDHERI"])
