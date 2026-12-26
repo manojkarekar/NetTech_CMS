@@ -5,20 +5,24 @@ from django.db import transaction
 from rest_framework import serializers
 
 from backend.apps.branches.models import Branch
+from backend.apps.students.models import Student
 from backend.apps.accounts.models import Role, UserBranchRole
 
 User = get_user_model()
 
 
 class BranchSerializer(serializers.ModelSerializer):
+
     manager_name = serializers.CharField(
         write_only=True,
         required=False,
     )
+
     manager_email = serializers.EmailField(
         write_only=True,
         required=False,
     )
+
     manager_password = serializers.CharField(
         write_only=True,
         required=False,
@@ -27,8 +31,11 @@ class BranchSerializer(serializers.ModelSerializer):
 
     manager = serializers.SerializerMethodField()
 
+    students_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Branch
+
         fields = [
             "id",
             "code",
@@ -40,9 +47,13 @@ class BranchSerializer(serializers.ModelSerializer):
             "manager_name",
             "manager_email",
             "manager_password",
+            "students_count",
         ]
 
+    # ================= MANAGER DETAILS =================
+
     def get_manager(self, obj):
+
         assignment = (
             UserBranchRole.objects
             .filter(
@@ -63,12 +74,30 @@ class BranchSerializer(serializers.ModelSerializer):
             "email": assignment.user.email,
         }
 
+    # ================= STUDENT COUNT =================
+
+    def get_students_count(self, obj):
+
+        if hasattr(obj, "student_count"):
+            return obj.student_count
+
+        if hasattr(obj, "students_count"):
+            return obj.students_count
+
+        return Student.objects.filter(
+            branch_id=obj.id
+        ).count()
+
+    # ================= VALIDATION =================
+
     def validate(self, attrs):
+
         manager_name = attrs.get("manager_name")
         manager_email = attrs.get("manager_email")
         manager_password = attrs.get("manager_password")
 
         if self.instance is None:
+
             if not manager_name or not manager_email or not manager_password:
                 raise serializers.ValidationError({
                     "manager": (
@@ -77,17 +106,29 @@ class BranchSerializer(serializers.ModelSerializer):
                     )
                 })
 
-            if User.objects.filter(email__iexact=manager_email).exists():
+            if User.objects.filter(
+                email__iexact=manager_email
+            ).exists():
+
                 raise serializers.ValidationError({
-                    "manager_email": "This email already has an account."
+                    "manager_email": (
+                        "This email already has an account."
+                    )
                 })
+
+            validate_password(manager_password)
+
+        elif manager_password:
 
             validate_password(manager_password)
 
         return attrs
 
+    # ================= CREATE BRANCH =================
+
     @transaction.atomic
     def create(self, validated_data):
+
         manager_name = validated_data.pop("manager_name")
         manager_email = validated_data.pop("manager_email")
         manager_password = validated_data.pop("manager_password")
@@ -105,7 +146,9 @@ class BranchSerializer(serializers.ModelSerializer):
             code=Role.Code.BRANCH_MANAGER,
             defaults={
                 "name": "Branch Manager",
-                "description": "Manages an assigned institute branch.",
+                "description": (
+                    "Manages an assigned institute branch."
+                ),
                 "is_active": True,
             },
         )
@@ -119,13 +162,56 @@ class BranchSerializer(serializers.ModelSerializer):
 
         return branch
 
+    # ================= UPDATE BRANCH =================
+
+    @transaction.atomic
     def update(self, instance, validated_data):
-        validated_data.pop("manager_name", None)
-        validated_data.pop("manager_email", None)
-        validated_data.pop("manager_password", None)
+
+        manager_name = validated_data.pop(
+            "manager_name", None
+        )
+
+        manager_email = validated_data.pop(
+            "manager_email", None
+        )
+
+        manager_password = validated_data.pop(
+            "manager_password", None
+        )
+
+        # Update branch information
 
         for field, value in validated_data.items():
             setattr(instance, field, value)
 
         instance.save()
+
+        # Update assigned branch manager
+
+        assignment = (
+            UserBranchRole.objects
+            .filter(
+                branch=instance,
+                role__code=Role.Code.BRANCH_MANAGER,
+                is_active=True,
+            )
+            .select_related("user")
+            .first()
+        )
+
+        if assignment:
+
+            manager = assignment.user
+
+            if manager_name:
+                manager.full_name = manager_name
+
+            if manager_email:
+                manager.email = manager_email
+
+            if manager_password:
+                manager.set_password(manager_password)
+
+            manager.save()
+
         return instance

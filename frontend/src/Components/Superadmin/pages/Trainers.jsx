@@ -81,12 +81,32 @@ const initialTrainers = [
   },
 ];
 
+const SPECIALIZATION_OPTIONS = [
+  "MERN Stack",
+  "Django",
+  "Python",
+  "Cyber Security",
+  "AI / ML",
+  "CAD",
+  "Java",
+  "MySQL",
+  "Data Analytics",
+  "Full Stack Development",
+  "Cloud Computing",
+  "Data Science",
+  "Digital Marketing",
+  "Graphic Design",
+];
+
 const emptyForm = {
   name: "",
   branch: "Thane",
   specialization: "",
+  teachingSkills: [],
   batch: "",
   email: "",
+  password: "",
+  confirmPassword: "",
   status: "Active",
 };
 
@@ -94,9 +114,25 @@ const emptyForm = {
 
 function TrainerModal({ show, onClose, onSave, editingTrainer, branchOptions }) {
   const [form, setForm] = useState(emptyForm);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
-    setForm(editingTrainer ? { ...editingTrainer } : emptyForm);
+    setForm(
+      editingTrainer
+        ? {
+            ...emptyForm,
+            ...editingTrainer,
+            teachingSkills: editingTrainer.teachingSkills || [],
+            password: "",
+            confirmPassword: "",
+          }
+        : { ...emptyForm }
+    );
+    setFormError("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
   }, [editingTrainer, show]);
 
   if (!show) return null;
@@ -111,14 +147,45 @@ function TrainerModal({ show, onClose, onSave, editingTrainer, branchOptions }) 
     }));
   };
 
+  const handleSkillChange = (skill, checked) => {
+    setForm((prev) => ({
+      ...prev,
+      teachingSkills: checked
+        ? [...new Set([...(prev.teachingSkills || []), skill])]
+        : (prev.teachingSkills || []).filter((item) => item !== skill),
+    }));
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
+    setFormError("");
+
+    if (!editingTrainer && !form.password) {
+      setFormError("Please enter a password for the trainer account.");
+      return;
+    }
+
+    if (form.password && form.password.length < 8) {
+      setFormError("Password must contain at least 8 characters.");
+      return;
+    }
+
+    if (form.password !== form.confirmPassword) {
+      setFormError("Password and Confirm Password do not match.");
+      return;
+    }
+
+    if (!form.specialization) {
+      setFormError("Please select the trainer's primary specialization.");
+      return;
+    }
+
     onSave(form);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white shadow-xl">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4">
+      <div className="my-auto max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-2xl">
 
         {/* HEADER */}
 
@@ -188,7 +255,7 @@ function TrainerModal({ show, onClose, onSave, editingTrainer, branchOptions }) 
 
             <div>
               <label className="text-xs font-semibold text-slate-700">
-                Specialization *
+                Primary Specialization *
               </label>
               <select
                 name="specialization"
@@ -197,21 +264,37 @@ function TrainerModal({ show, onClose, onSave, editingTrainer, branchOptions }) 
                 className={inputClass}
                 required
               >
-                <option value="">Select Specialization</option>
-                {[
-                  "Full Stack Development",
-                  "Cyber Security",
-                  "Cloud Computing",
-                  "Data Science",
-                  "Digital Marketing",
-                  "Graphic Design",
-                  "Python Programming",
-                ].map((course) => (
-                  <option key={course} value={course}>
-                    {course}
+                <option value="">Select Primary Specialization</option>
+                {SPECIALIZATION_OPTIONS.map((skill) => (
+                  <option key={skill} value={skill}>
+                    {skill}
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="text-xs font-semibold text-slate-700">
+                Other Technologies This Trainer Can Teach
+              </label>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Select all additional skills the trainer is qualified to teach.
+              </p>
+              <div className="mt-2 grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
+                {SPECIALIZATION_OPTIONS.filter(
+                  (skill) => skill !== form.specialization
+                ).map((skill) => (
+                  <label key={skill} className="flex items-center gap-2 text-xs text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={(form.teachingSkills || []).includes(skill)}
+                      onChange={(e) => handleSkillChange(skill, e.target.checked)}
+                      className="accent-[#217C91]"
+                    />
+                    {skill}
+                  </label>
+                ))}
+              </div>
             </div>
 
             <div>
@@ -245,6 +328,58 @@ function TrainerModal({ show, onClose, onSave, editingTrainer, branchOptions }) 
 
             <div>
               <label className="text-xs font-semibold text-slate-700">
+                {editingTrainer ? "New Password (optional)" : "Password *"}
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  value={form.password}
+                  onChange={handleChange}
+                  placeholder={editingTrainer ? "Leave blank to keep current password" : "Create password (min. 8 characters)"}
+                  className={`${inputClass} pr-16`}
+                  required={!editingTrainer}
+                  autoComplete="new-password"
+                  minLength={8}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[#217C91]"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">
+                {editingTrainer ? "Confirm New Password" : "Confirm Password *"}
+              </label>
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  name="confirmPassword"
+                  value={form.confirmPassword}
+                  onChange={handleChange}
+                  placeholder="Re-enter password"
+                  className={`${inputClass} pr-16`}
+                  required={!editingTrainer || Boolean(form.password)}
+                  autoComplete="new-password"
+                  minLength={8}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[#217C91]"
+                >
+                  {showConfirmPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">
                 Status
               </label>
               <select
@@ -258,6 +393,12 @@ function TrainerModal({ show, onClose, onSave, editingTrainer, branchOptions }) 
               </select>
             </div>
           </div>
+
+          {formError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {formError}
+            </div>
+          )}
 
           {/* FOOTER */}
 
@@ -414,6 +555,7 @@ function Trainers() {
         branchName: form.branch,
         email: form.email,
         fullName: form.name,
+        password: form.password,
         roleCode: "TRAINER",
       });
       setFeedback({ type: res.ok ? "success" : "error", message: res.message });
@@ -424,8 +566,9 @@ function Trainers() {
       });
     }
 
+    const { password, confirmPassword, ...trainerDetails } = form;
     setTrainers((prev) => [
-      { ...form, id: Date.now() },
+      { ...trainerDetails, id: Date.now() },
       ...prev,
     ]);
     setCurrentPage(1);
@@ -450,7 +593,8 @@ function Trainers() {
     const headers = [
       "Trainer",
       "Branch",
-      "Specialization",
+      "Primary Specialization",
+      "Additional Teaching Skills",
       "Assigned Batch",
       "Contact",
       "Status",
@@ -460,6 +604,7 @@ function Trainers() {
       trainer.name,
       trainer.branch,
       trainer.specialization,
+      (trainer.teachingSkills || []).join("; "),
       trainer.batch,
       trainer.email,
       trainer.status,
@@ -818,7 +963,8 @@ function Trainers() {
               {[
                 ["Trainer", viewTrainer.name],
                 ["Branch", viewTrainer.branch],
-                ["Specialization", viewTrainer.specialization],
+                ["Primary Specialization", viewTrainer.specialization],
+                ["Other Teaching Skills", (viewTrainer.teachingSkills || []).join(", ") || "—"],
                 ["Assigned Batch", viewTrainer.batch],
                 ["Contact", viewTrainer.email],
                 ["Status", viewTrainer.status],

@@ -93,7 +93,7 @@ function BranchManagement() {
     code: item.code || "",
     manager: item.manager?.name || "Unassigned",
     email: item.manager?.email || "",
-    students: item.students_count ?? item.students ?? 0,
+    students: Number(item.students_count ?? 0),
     employees: item.employees_count ?? item.employees ?? 0,
     revenue: item.monthly_revenue ?? item.revenue ?? 0,
     status: item.status === "INACTIVE" ? "Inactive" : "Active",
@@ -102,58 +102,76 @@ function BranchManagement() {
   });
 
   const loadBranches = async () => {
-    setLoading(true);
-    setPageError("");
-    try {
-      const response = await branchService.getBranches();
-      const results = Array.isArray(response) ? response : response?.results;
-      if (!Array.isArray(results)) {
-        throw new Error("Branch API returned an unexpected response format.");
-      }
-      setBranches(results.map(mapBranchFromApi));
-    } catch (error) {
-      setPageError(error.message || "Unable to load branches from backend.");
-    } finally {
-      setLoading(false);
+  setLoading(true);
+  setPageError("");
+
+  try {
+    const response = await branchService.getBranches();
+
+    const results = Array.isArray(response)
+      ? response
+      : response?.results;
+
+    if (!Array.isArray(results)) {
+      throw new Error(
+        "Branch API returned an unexpected response format."
+      );
     }
-  };
 
-  useEffect(() => {
-  let isMounted = true;
+    setBranches(results.map(mapBranchFromApi));
+  } catch (error) {
+    setPageError(
+      error.message || "Unable to load branches."
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
-  const fetchBranches = async () => {
-    setLoading(true);
+//   useEffect(() => {
 
-    try {
-      const response = await branchService.getBranches();
+//   let isMounted = true;
 
-      if (isMounted) {
-        const branches = Array.isArray(response)
-          ? response
-          : response.results || response.branches || [];
+//   const fetchBranches = async () => {
+//     setLoading(true);
 
-        setBranches(branches);
-        setPageError("");
-      }
-    } catch (error) {
-      if (isMounted) {
-        setPageError(
-          error.message || "Unable to load branches from backend."
-        );
-      }
-    } finally {
-      if (isMounted) {
-        setLoading(false);
-      }
-    }
-  };
+//     try {
+//       const response = await branchService.getBranches();
 
-  fetchBranches();
+//       if (isMounted) {
+//         const branches = Array.isArray(response)
+//           ? response
+//           : response.results || response.branches || [];
 
-  return () => {
-    isMounted = false;
-  };
+//         setBranches(branches);
+//         setPageError("");
+//       }
+//     } catch (error) {
+//       if (isMounted) {
+//         setPageError(
+//           error.message || "Unable to load branches from backend."
+//         );
+//       }
+//     } finally {
+//       if (isMounted) {
+//         setLoading(false);
+//       }
+//     }
+//   };
+
+//   fetchBranches();
+
+//   return () => {
+//     isMounted = false;
+//   };
+// }, []);
+
+
+useEffect(() => {
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  loadBranches();
 }, []);
+
 
   // ================= SEARCH AND FILTER =================
 
@@ -249,11 +267,19 @@ function BranchManagement() {
       return;
     }
 
-    if (!editingBranch) {
+    // Password is required when creating a branch manager account,
+    // but optional when editing an existing branch.
+    if (!editingBranch && !form.password) {
+      setFormError("Password is required when creating a branch.");
+      return;
+    }
+
+    if (form.password || form.confirmPassword) {
       if (form.password.length < 8) {
         setFormError("Password must contain at least 8 characters.");
         return;
       }
+
       if (form.password !== form.confirmPassword) {
         setFormError("Password and Confirm Password do not match.");
         return;
@@ -274,12 +300,19 @@ function BranchManagement() {
     setSaving(true);
     try {
       if (editingBranch) {
-        await branchService.updateBranch(editingBranch.id, {
+        const updatePayload = {
           name: payload.name,
           status: payload.status,
           manager_name: payload.manager_name,
           manager_email: payload.manager_email,
-        });
+        };
+
+        // Only send a password when the user entered a new one.
+        if (form.password) {
+          updatePayload.manager_password = form.password;
+        }
+
+        await branchService.updateBranch(editingBranch.id, updatePayload);
       } else {
         await branchService.createBranch(payload);
       }
@@ -767,8 +800,7 @@ function BranchManagement() {
 
                 {/* PASSWORD */}
 
-                {!editingBranch && (
-                  <>
+                <>
                     <div>
                       <label className="text-xs font-semibold text-slate-700">
                         Password *
@@ -846,8 +878,7 @@ function BranchManagement() {
                         </button>
                       </div>
                     </div>
-                  </>
-                )}
+                </>
 
                 {/* BRANCH CODE AUTO GENERATED */}
 

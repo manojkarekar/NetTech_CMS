@@ -11,7 +11,6 @@ from backend.apps.accounts.serializers import (
     ForgotPasswordSerializer,
     LoginSerializer,
     LogoutSerializer,
-    ProvisionUserSerializer,
     ResetPasswordSerializer,
     UserMeSerializer,
 )
@@ -143,3 +142,5 @@ class UserProvisionView(APIView):
 
         result = serializer.save()
         return Response(result, status=status.HTTP_201_CREATED)
+    
+    

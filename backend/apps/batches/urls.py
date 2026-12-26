@@ -1,27 +1,16 @@
-
 from django.urls import path
 
 from backend.apps.batches.views import (
     BatchListCreateView,
     BatchDetailView,
-    BatchStudentListCreateView,
-    MyBatchesView,
-    MyClassScheduleView,
+    BatchEnrollStudentsView,
 )
 
 urlpatterns = [
-    path("", BatchListCreateView.as_view(), name="batch-list-create"),
-
     path(
-        "my-batches/",
-        MyBatchesView.as_view(),
-        name="my-batches",
-    ),
-
-    path(
-        "enrollments/",
-        BatchStudentListCreateView.as_view(),
-        name="batch-enrollment-list-create",
+        "",
+        BatchListCreateView.as_view(),
+        name="batch-list-create",
     ),
 
     path(
@@ -29,10 +18,10 @@ urlpatterns = [
         BatchDetailView.as_view(),
         name="batch-detail",
     ),
-    
-     path(
-        "my-schedule/",
-        MyClassScheduleView.as_view(),
-        name="my-class-schedule",
+
+    path(
+        "<int:pk>/enroll/",
+        BatchEnrollStudentsView.as_view(),
+        name="batch-enroll-students",
     ),
 ]

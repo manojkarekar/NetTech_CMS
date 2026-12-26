@@ -2,17 +2,18 @@
 import { apiRequest } from "../features/auth/api/authApi";
 
 const branchService = {
-  // Get all branches
   async getBranches() {
-    return apiRequest("/branches/");
+    const response = await apiRequest("/branches/");
+
+    console.log("Branches API Response:", response);
+
+    return response;
   },
 
-  // Get branch by ID
   async getBranch(id) {
     return apiRequest(`/branches/${id}/`);
   },
 
-  // Create branch + branch manager login
   async createBranch(data) {
     return apiRequest("/branches/", {
       method: "POST",
@@ -20,7 +21,6 @@ const branchService = {
     });
   },
 
-  // Update branch details
   async updateBranch(id, data) {
     return apiRequest(`/branches/${id}/`, {
       method: "PATCH",
@@ -28,7 +28,6 @@ const branchService = {
     });
   },
 
-  // Delete branch
   async deleteBranch(id) {
     return apiRequest(`/branches/${id}/`, {
       method: "DELETE",

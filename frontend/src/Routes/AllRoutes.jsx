@@ -427,7 +427,10 @@ const AllRoutes = createBrowserRouter([
   // ================= HR =================
   {
     path: "/hr",
-    element: <HRLayout />,
+    element: <ProtectedRoute allowedRoles={["HR"]}>
+      <HRLayout />
+    </ProtectedRoute>,
+
     children: [
 
       {

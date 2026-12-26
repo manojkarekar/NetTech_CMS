@@ -78,6 +78,7 @@ INSTALLED_APPS = [
     'backend.apps.fees',
     'backend.apps.certificates',
     'backend.apps.notifications',
+    'backend.apps.hr',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
