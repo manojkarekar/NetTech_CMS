@@ -1,4 +1,3 @@
-
 from django.contrib import admin
 from django.urls import include, path
 
@@ -20,7 +19,13 @@ urlpatterns = [
         include("backend.apps.branches.urls"),
     ),
 
-    # Students and student academic progress
+    # HR Management
+    path(
+        "api/v1/hr/",
+        include("backend.apps.hr.urls"),
+    ),
+
+    # Students
     path(
         "api/v1/students/",
         include("backend.apps.students.urls"),
@@ -43,47 +48,61 @@ urlpatterns = [
         "api/v1/attendance/",
         include("backend.apps.attendance.urls"),
     ),
-    
+
+    # Examinations
     path(
-    "api/v1/examinations/",
-    include("backend.apps.examinations.urls"),
+        "api/v1/examinations/",
+        include("backend.apps.examinations.urls"),
     ),
-    
+
+    # Study Materials
     path(
-    "api/v1/study-materials/",
-    include("backend.apps.studymaterials.urls"),
+        "api/v1/study-materials/",
+        include("backend.apps.studymaterials.urls"),
     ),
-    
+
+    # Assignments
     path(
-    "api/v1/assignments/",
-    include("backend.apps.assignment.urls"),
+        "api/v1/assignments/",
+        include("backend.apps.assignment.urls"),
     ),
-    
+
+    # Doubt Management
     path(
-    "api/v1/doubtmanagement/",
-    include("backend.apps.doubtmanagement.urls"),
+        "api/v1/doubtmanagement/",
+        include("backend.apps.doubtmanagement.urls"),
     ),
-    
+
+    # Leave Management
     path(
-    "api/v1/leavemanagement/",
-    include("backend.apps.leavemanagement.urls"),
+        "api/v1/leavemanagement/",
+        include("backend.apps.leavemanagement.urls"),
     ),
-    
+
+    # Fees
     path(
-    "api/v1/fees/",
-    include("backend.apps.fees.urls"),
+        "api/v1/fees/",
+        include("backend.apps.fees.urls"),
     ),
-    
+
+    # Certificates
     path(
-    "api/v1/certificates/",
-    include("backend.apps.certificates.urls"),
+        "api/v1/certificates/",
+        include("backend.apps.certificates.urls"),
     ),
-    
+
+    # Notifications
     path(
-    "api/v1/notifications/",
-    include("backend.apps.notifications.urls")
+        "api/v1/notifications/",
+        include("backend.apps.notifications.urls"),
     ),
-    
+
+    # Existing batches route
+    path(
+        "batches/",
+        include("backend.apps.batches.urls"),
+    ),
+
     # Django admin
     path("admin/", admin.site.urls),
 ]

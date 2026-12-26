@@ -1,17 +1,19 @@
-
 from rest_framework import serializers
 
-from backend.apps.batches.models import Batch, BatchStudent
+from backend.apps.batches.models import Batch
+from backend.apps.accounts.models import User
+from backend.apps.branches.models import Branch
 
 
 class BatchSerializer(serializers.ModelSerializer):
-    course_name = serializers.CharField(
-        source="course.title",
+
+    trainer_name = serializers.CharField(
+        source="trainer.full_name",
         read_only=True,
     )
 
-    course_code = serializers.CharField(
-        source="course.code",
+    trainer_email = serializers.EmailField(
+        source="trainer.email",
         read_only=True,
     )
 
@@ -24,79 +26,111 @@ class BatchSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Batch
+
         fields = [
             "id",
-            "name",
             "code",
+            "name",
             "course",
-            "course_name",
-            "course_code",
             "branch",
             "branch_name",
-            "instructor",
-            "start_date",
-            "end_date",
+            "trainer",
+            "trainer_name",
+            "trainer_email",
+            "students",
+            "student_count",
+            "class_days",
             "start_time",
             "end_time",
-            "days",
+            "capacity",
             "status",
-            "student_count",
             "created_at",
             "updated_at",
         ]
 
         read_only_fields = [
             "id",
+            "code",
             "created_at",
             "updated_at",
         ]
 
     def get_student_count(self, obj):
-        return obj.enrollments.filter(is_active=True).count()
+        return obj.students.count()
 
+    def validate(self, attrs):
 
-class BatchStudentSerializer(serializers.ModelSerializer):
-    student_name = serializers.CharField(
-        source="student.name",
-        read_only=True,
-    )
+        branch = attrs.get(
+            "branch",
+            getattr(self.instance, "branch", None),
+        )
 
-    student_email = serializers.EmailField(
-        source="student.email",
-        read_only=True,
-    )
+        trainer = attrs.get(
+            "trainer",
+            getattr(self.instance, "trainer", None),
+        )
 
-    batch_name = serializers.CharField(
-        source="batch.name",
-        read_only=True,
-    )
+        start_time = attrs.get(
+            "start_time",
+            getattr(self.instance, "start_time", None),
+        )
 
-    class Meta:
-        model = BatchStudent
-        fields = [
-            "id",
-            "batch",
-            "batch_name",
-            "student",
-            "student_name",
-            "student_email",
-            "enrolled_at",
-            "is_active",
+        end_time = attrs.get(
+            "end_time",
+            getattr(self.instance, "end_time", None),
+        )
+
+        capacity = attrs.get(
+            "capacity",
+            getattr(self.instance, "capacity", 30),
+        )
+
+        if start_time and end_time:
+            if start_time >= end_time:
+                raise serializers.ValidationError({
+                    "end_time": "End time must be after start time."
+                })
+
+        if capacity < 1:
+            raise serializers.ValidationError({
+                "capacity": "Capacity must be at least 1."
+            })
+
+        if branch and trainer:
+            if not User.objects.filter(
+                id=trainer.id,
+                branch_roles__branch=branch,
+                branch_roles__is_active=True,
+            ).exists():
+                raise serializers.ValidationError({
+                    "trainer": (
+                        "Trainer is not assigned to this branch."
+                    )
+                })
+
+        days = attrs.get(
+            "class_days",
+            getattr(self.instance, "class_days", []),
+        )
+
+        valid_days = [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday",
         ]
 
-        read_only_fields = [
-            "id",
-            "enrolled_at",
-        ]
+        if not days:
+            raise serializers.ValidationError({
+                "class_days": "Select at least one class day."
+            })
 
-class ClassScheduleSerializer(serializers.Serializer):
-    id = serializers.CharField()
-    date = serializers.DateField()
-    title = serializers.CharField()
-    batch_code = serializers.CharField()
-    course = serializers.CharField()
-    trainer = serializers.CharField()
-    start_time = serializers.TimeField()
-    end_time = serializers.TimeField()
-    room = serializers.CharField()
-    branch = serializers.CharField()
+        if any(day not in valid_days for day in days):
+            raise serializers.ValidationError({
+                "class_days": "Invalid class day."
+            })
+
+        return attrs

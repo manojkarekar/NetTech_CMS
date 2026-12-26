@@ -56,6 +56,9 @@ export const LoginPage = () => {
         password,
       });
 
+      console.log("Logged in user:", loggedInUser);
+console.log("Redirecting to:", getDefaultRouteForUser(loggedInUser));
+
       if (!loggedInUser) {
         throw new Error(
           "Login succeeded, but user information was not returned."

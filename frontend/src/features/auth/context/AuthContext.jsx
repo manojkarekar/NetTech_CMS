@@ -12,10 +12,17 @@ export function getDefaultRouteForUser(user) {
   if (!user) return "/login";
   if (user.is_superuser) return "/superadmin/overview";
 
-  const roleCodes = (user.roles || []).map((r) => r.role_code);
-  if (roleCodes.includes("SUPER_ADMIN")) return "/superadmin/overview";
+  const roleCodes = (user.roles || []).map((r) =>
+    String(r?.role_code || r?.code || r?.role || r || "")
+      .trim()
+      .toUpperCase()
+  );
+
+  if (roleCodes.includes("SUPER_ADMIN") || roleCodes.includes("SUPERADMIN")) {
+    return "/superadmin/overview";
+  }
   if (roleCodes.includes("BRANCH_MANAGER")) return "/branch/dashboard";
-  if (roleCodes.includes("HR")) return "/hr/dashboard";
+  if (roleCodes.includes("HR")) return "/hr/overview";
   if (roleCodes.includes("TRAINER")) return "/trainer/overview";
   if (roleCodes.includes("STUDENT")) return "/student/overview";
   if (roleCodes.includes("SALES")) return "/sales/dashboard";
