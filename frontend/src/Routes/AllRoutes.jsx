@@ -6,7 +6,7 @@ import {
 
 // ================= AUTH =================
 
-import  ProtectedRoute  from "../features/auth/components/ProtectedRoute";
+import ProtectedRoute from "../features/auth/components/ProtectedRoute";
 import LoginPage from "../features/auth/pages/LoginPage";
 import ForgotPasswordPage from "../features/auth/pages/ForgotPasswordPage";
 import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage";
@@ -97,6 +97,25 @@ import HRReports from "../Components/HR/pages/Reports";
 import HRSettings from "../Components/HR/pages/Settings";
 import HRTargetandPerformance from "../Components/HR/pages/TargetandPerformance";
 
+// ================= BRANCH MANAGER =================
+import BranchManagerLayout from "../Components/BranchManager/BranchManagerLayout";
+import BranchManagerOverview from "../Components/BranchManager/pages/Overview"
+import BMStudents from "../Components/BranchManager/pages/Students"
+import BMAddmissions from "../Components/BranchManager/pages/Addmission";
+import BMLeads from "../Components/BranchManager/pages/Leads"
+import BMCourses from "../Components/BranchManager/pages/Courses";
+import BMBatches from "../Components/BranchManager/pages/Batches";
+import BMTrainers from "../Components/BranchManager/pages/Trainers";
+import BMAcademicProgress from "../Components/BranchManager/pages/AcademicProgress";
+import BMExaminations from "../Components/BranchManager/pages/Examinations";
+import BMFees from "../Components/BranchManager/pages/Fees";
+import BMEmployees from "../Components/BranchManager/pages/Employees";
+import BMReports from "../Components/BranchManager/pages/Reports";
+import BMNotifications from "../Components/BranchManager/pages/Notifications";
+import BMSettings from "../Components/BranchManager/pages/Settings";
+import BMAttendance from "../Components/BranchManager/pages/Attendance";
+
+// ================= BRANCH MANAGER PAGES =================
 
 
 const AllRoutes = createBrowserRouter([
@@ -339,87 +358,87 @@ const AllRoutes = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <Navigate to ="overview" replace />
+        element: <Navigate to="overview" replace />
       },
 
       {
         path: "overview",
-        element: <StudentOverview/>
+        element: <StudentOverview />
       },
 
       {
         path: "my-profile",
-        element: <StundentProfile/>
+        element: <StundentProfile />
       },
 
       {
         path: "my-courses",
-        element: <StudentCourses/>
+        element: <StudentCourses />
       },
 
       {
         path: "my-batches",
-        element: <StudentBatches/>
+        element: <StudentBatches />
       },
 
       {
         path: "class-schedules",
-        element: <StudentClassSchedule/>
+        element: <StudentClassSchedule />
       },
 
       {
         path: "attendance",
-        element: <StudentAttendance/>
+        element: <StudentAttendance />
       },
 
       {
         path: "academic-progress",
-        element: <StudentAcademicProgress/>
+        element: <StudentAcademicProgress />
       },
 
       {
         path: "assignments",
-        element: <StudentAssignments/>
+        element: <StudentAssignments />
       },
 
       {
         path: "examinations",
-        element: <StudentExaminations/>
+        element: <StudentExaminations />
       },
 
       {
         path: "study-materials",
-        element: <StudentStudyMaterials/>
+        element: <StudentStudyMaterials />
       },
 
       {
         path: "doubt-management",
-        element: <StudentDoubtManagement/>
+        element: <StudentDoubtManagement />
       },
 
       {
         path: "leave-requests",
-        element: <StudentLeaveRequest/>
+        element: <StudentLeaveRequest />
       },
 
       {
         path: "fees-payments",
-        element: <StudentFeesPayments/>
+        element: <StudentFeesPayments />
       },
 
       {
         path: "certificate",
-        element: <StudentCertificates/>
+        element: <StudentCertificates />
       },
 
       {
         path: "notifications",
-        element: <StudentNotifications/>
+        element: <StudentNotifications />
       },
 
       {
         path: "settings",
-        element: <StudentSettings/>
+        element: <StudentSettings />
       },
     ],
   },
@@ -492,6 +511,96 @@ const AllRoutes = createBrowserRouter([
         path: "targetandperformance",
         element: <HRTargetandPerformance />
       }
+
+    ]
+  },
+
+  // ================= BRANCH MANAGER =================
+
+  {
+    path: "/branch-manager",
+    element: <BranchManagerLayout />,
+    children: [
+
+      {
+        index: true,
+        element: <Navigate to="overview" replace />
+      },
+
+      {
+        path: "overview",
+        element: <BranchManagerOverview />
+      },
+
+      {
+        path: "students",
+        element: <BMStudents />
+      },
+
+      {
+        path: "addmissions",
+        element: <BMAddmissions />
+      },
+
+      {
+        path: "Leads",
+        element: <BMLeads />
+      },
+
+      {
+        path: "courses",
+        element: <BMCourses />
+      },
+
+      {
+        path: "batches",
+        element: <BMBatches />
+      },
+
+      {
+        path: "trainers",
+        element: <BMTrainers />
+      },
+
+      {
+        path: "attendance",
+        element: <BMAttendance />
+      },
+
+      {
+        path: "academic-progress",
+        element: <BMAcademicProgress />
+      },
+
+      {
+        path: "examinations",
+        element: <BMExaminations />
+      },
+
+      {
+        path: "fees",
+        element: <BMFees />
+      },
+
+      {
+        path: "employees",
+        element: <BMEmployees />
+      },
+
+      {
+        path: "reports",
+        element: <BMReports />
+      },
+
+      {
+        path: "notifications",
+        element: <BMNotifications />
+      },
+
+      {
+        path: "settings",
+        element: <BMSettings />
+      },
 
     ]
   },
