@@ -1,59 +1,32 @@
-
 from django.contrib import admin
 
-from backend.apps.batches.models import Batch, BatchStudent
-
-
-class BatchStudentInline(admin.TabularInline):
-    model = BatchStudent
-    extra = 1
-    autocomplete_fields = ["student"]
+from backend.apps.batches.models import Batch
 
 
 @admin.register(Batch)
 class BatchAdmin(admin.ModelAdmin):
     list_display = (
-        "name",
         "code",
+        "name",
         "course",
         "branch",
-        "instructor",
-        "start_date",
-        "end_date",
+        "trainer",
+        "start_time",
+        "end_time",
+        "capacity",
         "status",
     )
-
     list_filter = (
         "status",
         "branch",
         "course",
     )
-
     search_fields = (
-        "name",
         "code",
-        "instructor",
+        "name",
+        "course__name",
+        "branch__code",
+        "branch__name",
+        "trainer__email",
     )
-
-    inlines = [BatchStudentInline]
-
-
-@admin.register(BatchStudent)
-class BatchStudentAdmin(admin.ModelAdmin):
-    list_display = (
-        "student",
-        "batch",
-        "is_active",
-        "enrolled_at",
-    )
-
-    list_filter = (
-        "is_active",
-        "batch",
-    )
-
-    search_fields = (
-        "student__name",
-        "student__email",
-        "batch__name",
-    )
+    ordering = ("-id",)

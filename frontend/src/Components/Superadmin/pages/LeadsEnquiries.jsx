@@ -1,6 +1,4 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -13,115 +11,130 @@ import {
   Pencil,
   Trash2,
   X,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 
-// ================= SAMPLE LEADS DATA =================
-
-const initialLeads = [
-  {
-    id: 1,
-    name: "Aarav Sharma",
-    email: "aarav.sharma@example.com",
-    phone: "9876543210",
-    branch: "Thane",
-    course: "Full Stack Development",
-    source: "Website",
-    date: "16 Dec 2026",
-    status: "New",
-  },
-  {
-    id: 2,
-    name: "Ishita Patel",
-    email: "ishita.patel@example.com",
-    phone: "9876543211",
-    branch: "Andheri",
-    course: "Cyber Security",
-    source: "Referral",
-    date: "14 Dec 2026",
-    status: "Follow-up",
-  },
-  {
-    id: 3,
-    name: "Rohan Mehta",
-    email: "rohan.mehta@example.com",
-    phone: "9876543212",
-    branch: "Borivali",
-    course: "Cloud Computing",
-    source: "Website",
-    date: "12 Dec 2026",
-    status: "Converted",
-  },
-  {
-    id: 4,
-    name: "Ananya Desai",
-    email: "ananya.desai@example.com",
-    phone: "9876543213",
-    branch: "Dadar",
-    course: "Data Science",
-    source: "Referral",
-    date: "10 Dec 2026",
-    status: "New",
-  },
-  {
-    id: 5,
-    name: "Vedant Joshi",
-    email: "vedant.joshi@example.com",
-    phone: "9876543214",
-    branch: "Navi Mumbai",
-    course: "Digital Marketing",
-    source: "Website",
-    date: "08 Dec 2026",
-    status: "Follow-up",
-  },
-  {
-    id: 6,
-    name: "Meera Nair",
-    email: "meera.nair@example.com",
-    phone: "9876543215",
-    branch: "Panvel",
-    course: "Graphic Design",
-    source: "Referral",
-    date: "06 Dec 2026",
-    status: "Converted",
-  },
-];
+import leadService from "../../../Services/leadService";
+import branchService from "../../../Services/branchService";
 
 const emptyForm = {
   name: "",
   email: "",
   phone: "",
-  branch: "Thane",
-  course: "",
+  branch_id: "",
+  course_code: "",
   source: "Website",
   date: "",
   status: "New",
+  notes: "",
 };
+
+const inputClass =
+  "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#27899F] focus:ring-2 focus:ring-[#27899F]/10";
+
+function getErrorMessage(error) {
+  const data = error?.response?.data || error?.data;
+  if (typeof data === "string") return data;
+  if (data && typeof data === "object") {
+    return Object.entries(data)
+      .map(([field, msgs]) => {
+        const text = Array.isArray(msgs) ? msgs.join(", ") : String(msgs);
+        return `${field}: ${text}`;
+      })
+      .join("\n");
+  }
+  return error?.message || "Something went wrong.";
+}
+
+function unwrapList(res) {
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res?.results)) return res.results;
+  if (Array.isArray(res?.data)) return res.data;
+  return [];
+}
+
+function formatDisplayDate(value) {
+  if (!value) return "Not set";
+  const parsed = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value
+  );
+  if (Number.isNaN(parsed.getTime())) return String(value);
+  return parsed.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function toInputDate(value) {
+  if (!value) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toISOString().slice(0, 10);
+}
 
 // ================= LEAD MODAL =================
 
-function LeadModal({ show, onClose, onSave, editingLead }) {
+function LeadModal({
+  show,
+  onClose,
+  onSave,
+  saving,
+  editingLead,
+  courses,
+  branches,
+  metaLoading,
+}) {
   const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
+    if (!show) return;
+
     if (editingLead) {
+      const matchedBranch = branches.find(
+        (b) =>
+          String(b.id) ===
+            String(editingLead.branch?.id ?? editingLead.branch ?? "") ||
+          b.name === editingLead.branch_name
+      );
+
+      const matchedCourse = courses.find(
+        (c) =>
+          (c.code || c.course_code || "").toUpperCase() ===
+            String(editingLead.course_code || "").toUpperCase() ||
+          String(c.id) === String(editingLead.course ?? "")
+      );
+
       setForm({
-        ...editingLead,
-        date: "",
+        name: editingLead.name || "",
+        email: editingLead.email || "",
+        phone: editingLead.phone || "",
+        branch_id: matchedBranch ? String(matchedBranch.id) : "",
+        course_code:
+          matchedCourse?.code ||
+          matchedCourse?.course_code ||
+          editingLead.course_code ||
+          "",
+        source: editingLead.source || "Website",
+        date: toInputDate(editingLead.enquiry_date || editingLead.date),
+        status: editingLead.status || "New",
+        notes: editingLead.notes || "",
       });
     } else {
-      setForm(emptyForm);
+      setForm({
+        ...emptyForm,
+        branch_id: branches[0] ? String(branches[0].id) : "",
+      });
     }
-  }, [editingLead, show]);
+  }, [editingLead, show, courses, branches]);
 
   if (!show) return null;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-
-    setForm((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setForm((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = (e) => {
@@ -129,26 +142,26 @@ function LeadModal({ show, onClose, onSave, editingLead }) {
     onSave(form);
   };
 
-  const inputClass =
-    "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#27899F] focus:ring-2 focus:ring-[#27899F]/10";
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white shadow-xl">
-
-        {/* MODAL HEADER */}
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white p-5">
           <div>
             <h2 className="text-lg font-bold text-[#203D4C]">
               {editingLead ? "Edit Lead" : "Add New Lead"}
             </h2>
-
             <p className="mt-1 text-xs text-slate-500">
               Enter prospect and enquiry information.
             </p>
           </div>
-
           <button
+            type="button"
             onClick={onClose}
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
           >
@@ -156,7 +169,6 @@ function LeadModal({ show, onClose, onSave, editingLead }) {
           </button>
         </div>
 
-        {/* FORM */}
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
           <div>
             <label className="text-xs font-semibold text-slate-700">
@@ -203,24 +215,22 @@ function LeadModal({ show, onClose, onSave, editingLead }) {
 
             <div>
               <label className="text-xs font-semibold text-slate-700">
-                Branch
+                Branch *
               </label>
               <select
-                name="branch"
-                value={form.branch}
+                name="branch_id"
+                value={form.branch_id}
                 onChange={handleChange}
                 className={inputClass}
+                disabled={metaLoading}
+                required
               >
-                {[
-                  "Thane",
-                  "Andheri",
-                  "Borivali",
-                  "Dadar",
-                  "Navi Mumbai",
-                  "Panvel",
-                ].map((branch) => (
-                  <option key={branch} value={branch}>
-                    {branch}
+                <option value="">
+                  {metaLoading ? "Loading branches..." : "Select Branch"}
+                </option>
+                {branches.map((branch) => (
+                  <option key={branch.id} value={String(branch.id)}>
+                    {branch.name}
                   </option>
                 ))}
               </select>
@@ -231,26 +241,24 @@ function LeadModal({ show, onClose, onSave, editingLead }) {
                 Interested Course *
               </label>
               <select
-                name="course"
-                value={form.course}
+                name="course_code"
+                value={form.course_code}
                 onChange={handleChange}
                 className={inputClass}
+                disabled={metaLoading}
                 required
               >
-                <option value="">Select Course</option>
-                {[
-                  "Full Stack Development",
-                  "Cyber Security",
-                  "Cloud Computing",
-                  "Data Science",
-                  "Digital Marketing",
-                  "Graphic Design",
-                  "Python Programming",
-                ].map((course) => (
-                  <option key={course} value={course}>
-                    {course}
-                  </option>
-                ))}
+                <option value="">
+                  {metaLoading ? "Loading courses..." : "Select Course"}
+                </option>
+                {courses.map((course) => {
+                  const code = course.code || course.course_code || "";
+                  return (
+                    <option key={course.id} value={code}>
+                      {course.name} {code ? `(${code})` : ""}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -302,11 +310,25 @@ function LeadModal({ show, onClose, onSave, editingLead }) {
             </div>
           </div>
 
-          {/* FOOTER BUTTONS */}
+          <div>
+            <label className="text-xs font-semibold text-slate-700">
+              Notes
+            </label>
+            <textarea
+              name="notes"
+              rows={2}
+              value={form.notes}
+              onChange={handleChange}
+              placeholder="Optional remarks..."
+              className={inputClass}
+            />
+          </div>
+
           <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
             >
               Cancel
@@ -314,8 +336,10 @@ function LeadModal({ show, onClose, onSave, editingLead }) {
 
             <button
               type="submit"
-              className="rounded-lg bg-[#217C91] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A]"
+              disabled={saving || metaLoading}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#217C91] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A] disabled:opacity-50"
             >
+              {saving && <Loader2 size={14} className="animate-spin" />}
               {editingLead ? "Save Changes" : "Add Lead"}
             </button>
           </div>
@@ -349,7 +373,15 @@ function StatusBadge({ status }) {
 // ================= MAIN LEADS COMPONENT =================
 
 function LeadsEnquiries() {
-  const [leads, setLeads] = useState(initialLeads);
+  const [leads, setLeads] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [branches, setBranches] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [metaLoading, setMetaLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
 
@@ -361,34 +393,78 @@ function LeadsEnquiries() {
   const [viewLead, setViewLead] = useState(null);
   const [activeMenu, setActiveMenu] = useState(null);
 
-  // ================= SEARCH AND FILTER =================
+  const loadAll = async () => {
+    setError("");
+    setLoading(true);
+    setMetaLoading(true);
+    try {
+      const [leadsRes, coursesRes, branchesRes] = await Promise.all([
+        leadService.getLeads(),
+        leadService.getCourses(),
+        branchService.getBranches().catch(() => leadService.getBranches()),
+      ]);
+      setLeads(unwrapList(leadsRes));
+      setCourses(unwrapList(coursesRes));
+      setBranches(unwrapList(branchesRes));
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+      setMetaLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  const getBranchLabel = (item) =>
+    item.branch_name ||
+    item.branch?.name ||
+    branches.find((b) => String(b.id) === String(item.branch))?.name ||
+    "—";
+
+  const getCourseLabel = (item) =>
+    item.course_name ||
+    courses.find(
+      (c) =>
+        (c.code || c.course_code || "").toUpperCase() ===
+        String(item.course_code || "").toUpperCase()
+    )?.name ||
+    item.course_code ||
+    "—";
 
   const filteredLeads = useMemo(() => {
+    const query = search.trim().toLowerCase();
     return leads.filter((lead) => {
-      const query = search.toLowerCase();
+      const name = String(lead.name || "").toLowerCase();
+      const email = String(lead.email || "").toLowerCase();
+      const branch = getBranchLabel(lead).toLowerCase();
+      const course = getCourseLabel(lead).toLowerCase();
+      const code = String(lead.course_code || "").toLowerCase();
+      const source = String(lead.source || "").toLowerCase();
 
       const matchesSearch =
-        lead.name.toLowerCase().includes(query) ||
-        lead.email.toLowerCase().includes(query) ||
-        lead.branch.toLowerCase().includes(query) ||
-        lead.course.toLowerCase().includes(query) ||
-        lead.source.toLowerCase().includes(query);
+        !query ||
+        name.includes(query) ||
+        email.includes(query) ||
+        branch.includes(query) ||
+        course.includes(query) ||
+        code.includes(query) ||
+        source.includes(query);
 
       const matchesStatus =
         statusFilter === "All" || lead.status === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
-  }, [leads, search, statusFilter]);
+  }, [leads, search, statusFilter, courses, branches]);
 
   const totalPages = Math.ceil(filteredLeads.length / itemsPerPage);
-
   const paginatedLeads = filteredLeads.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
-
-  // ================= MODAL HANDLERS =================
 
   const openAddModal = () => {
     setEditingLead(null);
@@ -408,59 +484,68 @@ function LeadsEnquiries() {
     setEditingLead(null);
   };
 
-  // ================= ADD / UPDATE LEAD =================
+  const handleSaveLead = async (form) => {
+    setSaving(true);
+    setError("");
+    try {
+      const payload = {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        branch: Number(form.branch_id),
+        course_code: form.course_code.trim().toUpperCase(),
+        source: form.source,
+        status: form.status,
+        notes: form.notes.trim(),
+      };
+      if (form.date) {
+        payload.enquiry_date = form.date;
+      }
 
-  const handleSaveLead = (form) => {
-    const formattedDate = form.date
-      ? new Date(`${form.date}T00:00:00`).toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })
-      : "Not set";
+      if (editingLead) {
+        await leadService.updateLead(editingLead.id, payload);
+      } else {
+        await leadService.createLead(payload);
+      }
 
-    if (editingLead) {
+      const fresh = await leadService.getLeads();
+      setLeads(unwrapList(fresh));
+      setCurrentPage(1);
+      closeModal();
+    } catch (err) {
+      alert(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQuickStatus = async (lead, status) => {
+    try {
+      await leadService.updateStatus(lead.id, status);
       setLeads((prev) =>
-        prev.map((lead) =>
-          lead.id === editingLead.id
-            ? {
-                ...lead,
-                ...form,
-                date: form.date ? formattedDate : editingLead.date,
-              }
-            : lead
+        prev.map((item) =>
+          item.id === lead.id ? { ...item, status } : item
         )
       );
-    } else {
-      const newLead = {
-        ...form,
-        id: Date.now(),
-        date: formattedDate,
-      };
-
-      setLeads((prev) => [newLead, ...prev]);
-      setCurrentPage(1);
+      setActiveMenu(null);
+    } catch (err) {
+      alert(getErrorMessage(err));
     }
-
-    closeModal();
   };
 
-  // ================= DELETE LEAD =================
-
-  const handleDelete = (id) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this lead?"
-    );
-
-    if (!confirmed) return;
-
-    setLeads((prev) => prev.filter((lead) => lead.id !== id));
-
-    setActiveMenu(null);
-    setViewLead(null);
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this lead?")) {
+      return;
+    }
+    try {
+      await leadService.deleteLead(id);
+      setLeads((prev) => prev.filter((item) => item.id !== id));
+      setActiveMenu(null);
+      setViewLead(null);
+    } catch (err) {
+      alert(getErrorMessage(err));
+    }
   };
-
-  // ================= CSV EXPORT =================
 
   const handleExport = () => {
     const headers = [
@@ -469,20 +554,21 @@ function LeadsEnquiries() {
       "Contact",
       "Branch",
       "Interested Course",
+      "Course Code",
       "Source",
       "Date",
       "Status",
     ];
-
     const rows = filteredLeads.map((lead) => [
-      lead.name,
-      lead.email,
-      lead.phone,
-      lead.branch,
-      lead.course,
-      lead.source,
-      lead.date,
-      lead.status,
+      lead.name || "",
+      lead.email || "",
+      lead.phone || "",
+      getBranchLabel(lead),
+      getCourseLabel(lead),
+      lead.course_code || "",
+      lead.source || "",
+      formatDisplayDate(lead.enquiry_date || lead.date),
+      lead.status || "",
     ]);
 
     const csv = [headers, ...rows]
@@ -493,24 +579,17 @@ function LeadsEnquiries() {
       )
       .join("\n");
 
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-
     link.href = url;
     link.download = "nettech-leads-enquiries.csv";
     link.click();
-
     URL.revokeObjectURL(url);
   };
 
   const selectClass =
     "h-[38px] appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-8 text-xs font-medium text-slate-700 outline-none focus:border-[#27899F]";
-
-  // ================= RENDER =================
 
   return (
     <div
@@ -518,8 +597,6 @@ function LeadsEnquiries() {
       onClick={() => activeMenu && setActiveMenu(null)}
     >
       <div className="mx-auto max-w-[1600px]">
-
-        {/* BREADCRUMB */}
         <div className="mb-6 flex items-center gap-2 text-xs text-slate-500">
           <span>Workspace</span>
           <span>›</span>
@@ -528,19 +605,18 @@ function LeadsEnquiries() {
           </span>
         </div>
 
-        {/* PAGE HEADER */}
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[#193747]">
               Leads & Enquiries
             </h1>
-
             <p className="mt-1 text-xs text-slate-500">
               Track enquiries, follow-ups and lead conversions.
             </p>
           </div>
 
           <button
+            type="button"
             onClick={openAddModal}
             className="flex items-center justify-center gap-2 rounded-lg bg-[#217C91] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#19677A]"
           >
@@ -549,21 +625,28 @@ function LeadsEnquiries() {
           </button>
         </div>
 
-        {/* LEADS TABLE */}
+        {error && (
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
+            <span className="whitespace-pre-wrap">{error}</span>
+            <button
+              type="button"
+              onClick={loadAll}
+              className="inline-flex items-center gap-1.5 font-semibold"
+            >
+              <RefreshCw size={14} />
+              Retry
+            </button>
+          </div>
+        )}
+
         <div className="overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm">
-
-          {/* TOOLBAR */}
           <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-3 sm:flex-row sm:items-center">
-
             <div className="flex flex-col gap-2 sm:flex-row">
-
-              {/* SEARCH */}
               <div className="relative">
                 <Search
                   size={15}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
                 />
-
                 <input
                   type="text"
                   placeholder="Search leads & enquiries..."
@@ -576,7 +659,6 @@ function LeadsEnquiries() {
                 />
               </div>
 
-              {/* STATUS FILTER */}
               <div className="relative">
                 <select
                   value={statusFilter}
@@ -584,14 +666,13 @@ function LeadsEnquiries() {
                     setStatusFilter(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className={selectClass + " w-full sm:w-[110px]"}
+                  className={`${selectClass} w-full sm:w-[130px]`}
                 >
                   <option value="All">All Statuses</option>
                   <option value="New">New</option>
                   <option value="Follow-up">Follow-up</option>
                   <option value="Converted">Converted</option>
                 </select>
-
                 <ChevronDown
                   size={13}
                   className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
@@ -599,8 +680,8 @@ function LeadsEnquiries() {
               </div>
             </div>
 
-            {/* EXPORT */}
             <button
+              type="button"
               onClick={handleExport}
               className="flex h-[38px] items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
@@ -609,7 +690,6 @@ function LeadsEnquiries() {
             </button>
           </div>
 
-          {/* TABLE */}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1100px] border-collapse text-left">
               <thead>
@@ -635,91 +715,16 @@ function LeadsEnquiries() {
               </thead>
 
               <tbody className="divide-y divide-slate-200">
-                {paginatedLeads.map((lead) => (
-                  <tr
-                    key={lead.id}
-                    className="transition hover:bg-[#F8FAFA]"
-                  >
-                    <td className="px-3 py-3.5 text-xs font-semibold text-[#203D4C]">
-                      {lead.name}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {lead.email}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {lead.branch}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {lead.course}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {lead.source}
-                    </td>
-
-                    <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                      {lead.date}
-                    </td>
-
-                    <td className="px-3 py-3.5">
-                      <StatusBadge status={lead.status} />
-                    </td>
-
-                    {/* ACTIONS */}
-                    <td className="relative px-3 py-3.5 text-center">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveMenu(
-                            activeMenu === lead.id ? null : lead.id
-                          );
-                        }}
-                        className="rounded-md p-1 text-slate-600 hover:bg-slate-100"
-                      >
-                        <MoreHorizontal size={18} />
-                      </button>
-
-                      {activeMenu === lead.id && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute right-8 top-10 z-30 w-40 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
-                        >
-                          <button
-                            onClick={() => {
-                              setViewLead(lead);
-                              setActiveMenu(null);
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
-                          >
-                            <Eye size={14} />
-                            View Details
-                          </button>
-
-                          <button
-                            onClick={() => openEditModal(lead)}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
-                          >
-                            <Pencil size={14} />
-                            Edit Lead
-                          </button>
-
-                          <button
-                            onClick={() => handleDelete(lead.id)}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 size={14} />
-                            Delete Lead
-                          </button>
-                        </div>
-                      )}
+                {loading ? (
+                  <tr>
+                    <td colSpan="8" className="px-4 py-12 text-center">
+                      <div className="inline-flex items-center gap-2 text-xs text-slate-500">
+                        <Loader2 size={16} className="animate-spin" />
+                        Loading leads...
+                      </div>
                     </td>
                   </tr>
-                ))}
-
-                {paginatedLeads.length === 0 && (
+                ) : paginatedLeads.length === 0 ? (
                   <tr>
                     <td
                       colSpan="8"
@@ -728,12 +733,108 @@ function LeadsEnquiries() {
                       No leads found. Try changing your search or filter.
                     </td>
                   </tr>
+                ) : (
+                  paginatedLeads.map((lead) => (
+                    <tr
+                      key={lead.id}
+                      className="transition hover:bg-[#F8FAFA]"
+                    >
+                      <td className="px-3 py-3.5 text-xs font-semibold text-[#203D4C]">
+                        {lead.name}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {lead.email}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {getBranchLabel(lead)}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        <div>{getCourseLabel(lead)}</div>
+                        {lead.course_code && (
+                          <div className="text-[10px] text-slate-400">
+                            {lead.course_code}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {lead.source}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                        {formatDisplayDate(lead.enquiry_date || lead.date)}
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <StatusBadge status={lead.status} />
+                      </td>
+                      <td className="relative px-3 py-3.5 text-center">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveMenu(
+                              activeMenu === lead.id ? null : lead.id
+                            );
+                          }}
+                          className="rounded-md p-1 text-slate-600 hover:bg-slate-100"
+                        >
+                          <MoreHorizontal size={18} />
+                        </button>
+
+                        {activeMenu === lead.id && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute right-8 top-10 z-30 w-44 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setViewLead(lead);
+                                setActiveMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50"
+                            >
+                              <Eye size={14} />
+                              View Details
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(lead)}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50"
+                            >
+                              <Pencil size={14} />
+                              Edit Lead
+                            </button>
+
+                            {lead.status !== "Converted" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleQuickStatus(lead, "Converted")
+                                }
+                                className="flex w-full items-center gap-2 px-3 py-2 text-xs text-emerald-700 hover:bg-emerald-50"
+                              >
+                                Mark Converted
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(lead.id)}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 size={14} />
+                              Delete Lead
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>
           </div>
 
-          {/* PAGINATION */}
           <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-3 py-3 sm:flex-row sm:items-center sm:px-4">
             <p className="text-xs text-slate-500">
               Showing{" "}
@@ -741,19 +842,15 @@ function LeadsEnquiries() {
                 ? 0
                 : (currentPage - 1) * itemsPerPage + 1}
               –
-              {Math.min(
-                currentPage * itemsPerPage,
-                filteredLeads.length
-              )}{" "}
-              of {filteredLeads.length}
+              {Math.min(currentPage * itemsPerPage, filteredLeads.length)} of{" "}
+              {filteredLeads.length}
             </p>
 
             <div className="flex items-center justify-end gap-2">
               <button
+                type="button"
                 disabled={currentPage === 1}
-                onClick={() =>
-                  setCurrentPage((prev) => Math.max(1, prev - 1))
-                }
+                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft size={15} />
@@ -764,13 +861,10 @@ function LeadsEnquiries() {
               </span>
 
               <button
-                disabled={
-                  currentPage >= totalPages || totalPages === 0
-                }
+                type="button"
+                disabled={currentPage >= totalPages || totalPages === 0}
                 onClick={() =>
-                  setCurrentPage((prev) =>
-                    Math.min(totalPages, prev + 1)
-                  )
+                  setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                 }
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -779,25 +873,28 @@ function LeadsEnquiries() {
             </div>
           </div>
         </div>
-
-        {/* FOOTER */}
-        <p className="mt-5 text-xs text-slate-500">
-          Nettech India Institute · Sample data · Changes last for this session only
-        </p>
       </div>
 
-      {/* ADD / EDIT LEAD MODAL */}
       <LeadModal
         show={showModal}
         onClose={closeModal}
         onSave={handleSaveLead}
+        saving={saving}
         editingLead={editingLead}
+        courses={courses}
+        branches={branches}
+        metaLoading={metaLoading}
       />
 
-      {/* VIEW LEAD MODAL */}
       {viewLead && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+          onClick={() => setViewLead(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div>
                 <h2 className="text-lg font-bold text-[#203D4C]">
@@ -807,8 +904,8 @@ function LeadsEnquiries() {
                   Prospect information
                 </p>
               </div>
-
               <button
+                type="button"
                 onClick={() => setViewLead(null)}
                 className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
               >
@@ -821,11 +918,16 @@ function LeadsEnquiries() {
                 ["Prospect", viewLead.name],
                 ["Email", viewLead.email],
                 ["Contact", viewLead.phone],
-                ["Branch", viewLead.branch],
-                ["Interested Course", viewLead.course],
+                ["Branch", getBranchLabel(viewLead)],
+                ["Interested Course", getCourseLabel(viewLead)],
+                ["Course Code", viewLead.course_code || "—"],
                 ["Source", viewLead.source],
-                ["Date", viewLead.date],
+                [
+                  "Date",
+                  formatDisplayDate(viewLead.enquiry_date || viewLead.date),
+                ],
                 ["Status", viewLead.status],
+                ["Notes", viewLead.notes || "—"],
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -841,6 +943,7 @@ function LeadsEnquiries() {
 
             <div className="flex justify-end gap-3 border-t border-slate-100 p-5">
               <button
+                type="button"
                 onClick={() => setViewLead(null)}
                 className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
@@ -848,6 +951,7 @@ function LeadsEnquiries() {
               </button>
 
               <button
+                type="button"
                 onClick={() => openEditModal(viewLead)}
                 className="rounded-lg bg-[#217C91] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A]"
               >

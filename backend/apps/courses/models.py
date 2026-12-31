@@ -1,53 +1,55 @@
 from django.db import models
-from backend.apps.students.models import Student
+from django.db.models import Max
 
 
 class Course(models.Model):
-    title = models.CharField(max_length=150)
-    code = models.CharField(max_length=30, unique=True)
-    instructor = models.CharField(max_length=150, blank=True)
+    CATEGORY_CHOICES = [
+        ("Technology", "Technology"),
+        ("Professional", "Professional"),
+        ("Design", "Design"),
+        ("Business", "Business"),
+    ]
 
-    students = models.ManyToManyField(
-        Student,
-        through="StudentCourse",
-        related_name="courses",
+    STATUS_CHOICES = [
+        ("Active", "Active"),
+        ("Inactive", "Inactive"),
+    ]
+
+    name = models.CharField(max_length=150)
+    code = models.CharField(max_length=20, unique=True, blank=True, editable=False)
+    duration = models.CharField(max_length=50)
+    category = models.CharField(
+        max_length=50,
+        choices=CATEGORY_CHOICES,
+        default="Technology",
     )
-
+    fee = models.DecimalField(max_digits=10, decimal_places=2)
     status = models.CharField(
         max_length=20,
-        default="ACTIVE",
+        choices=STATUS_CHOICES,
+        default="Active",
     )
-
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        db_table = "courses"
-        ordering = ["title"]
+        ordering = ["-id"]
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            last_code = (
+                Course.objects.filter(code__startswith="CRS-")
+                .aggregate(max_code=Max("code"))["max_code"]
+            )
+            if last_code:
+                try:
+                    next_num = int(last_code.split("-")[1]) + 1
+                except (IndexError, ValueError):
+                    next_num = 101
+            else:
+                next_num = 101
+            self.code = f"CRS-{next_num}"
+        super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.title} ({self.code})"
-
-
-class StudentCourse(models.Model):
-    student = models.ForeignKey(
-        Student,
-        on_delete=models.CASCADE,
-        related_name="course_enrollments",
-    )
-
-    course = models.ForeignKey(
-        Course,
-        on_delete=models.CASCADE,
-        related_name="enrollments",
-    )
-
-    progress = models.PositiveIntegerField(default=0)
-
-    enrolled_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        db_table = "student_courses"
-        unique_together = ("student", "course")
-
-    def __str__(self):
-        return f"{self.student.name} - {self.course.title}"
+        return f"{self.code} - {self.name}"

@@ -1,21 +1,23 @@
-
+from django.contrib.auth import get_user_model
+from django.db import transaction
 from rest_framework import generics, status
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import NotFound
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from backend.apps.students.models import (
     Student,
-    StudentCourseProgress,
     StudentAssessmentResult,
+    StudentCourseProgress,
+)
+from backend.apps.students.serializers import (
+    StudentAssessmentResultSerializer,
+    StudentCourseProgressSerializer,
+    StudentSerializer,
 )
 
-from backend.apps.students.serializers import (
-    StudentSerializer,
-    StudentCourseProgressSerializer,
-    StudentAssessmentResultSerializer,
-)
+User = get_user_model()
 
 
 # =========================================================
@@ -27,14 +29,11 @@ class MyStudentProfileView(generics.RetrieveAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_object(self):
-        user = self.request.user
-
-        student = Student.objects.select_related(
-            "branch",
-            "user",
-        ).filter(
-            user_id=self.request.user.id
-        ).first()
+        student = (
+            Student.objects.select_related("branch", "user")
+            .filter(user_id=self.request.user.id)
+            .first()
+        )
 
         if not student:
             raise NotFound(
@@ -90,36 +89,34 @@ class MyAcademicProgressView(APIView):
                     percentage = (
                         float(item.score) / float(item.max_score)
                     ) * 100
-
                     percentages.append(percentage)
 
             if not percentages:
                 return 0
 
-            return round(
-                sum(percentages) / len(percentages),
-                2,
-            )
+            return round(sum(percentages) / len(percentages), 2)
 
         overall_percentage = average_percentage(assessments)
         assignment_average = average_percentage(assignment_results)
         exam_average = average_percentage(exam_results)
 
-        return Response({
-            "stats": {
-                "overall_performance": overall_percentage,
-                "assignment_average": assignment_average,
-                "exam_average": exam_average,
-            },
-            "courses": StudentCourseProgressSerializer(
-                course_progress,
-                many=True,
-            ).data,
-            "assessments": StudentAssessmentResultSerializer(
-                assessments,
-                many=True,
-            ).data,
-        })
+        return Response(
+            {
+                "stats": {
+                    "overall_performance": overall_percentage,
+                    "assignment_average": assignment_average,
+                    "exam_average": exam_average,
+                },
+                "courses": StudentCourseProgressSerializer(
+                    course_progress,
+                    many=True,
+                ).data,
+                "assessments": StudentAssessmentResultSerializer(
+                    assessments,
+                    many=True,
+                ).data,
+            }
+        )
 
 
 # =========================================================
@@ -127,11 +124,7 @@ class MyAcademicProgressView(APIView):
 # =========================================================
 
 class StudentListCreateView(generics.ListCreateAPIView):
-    queryset = Student.objects.select_related(
-        "branch",
-        "user",
-    ).all()
-
+    queryset = Student.objects.select_related("branch", "user").all()
     serializer_class = StudentSerializer
     permission_classes = [IsAuthenticated]
 
@@ -141,10 +134,20 @@ class StudentListCreateView(generics.ListCreateAPIView):
 # =========================================================
 
 class StudentDetailView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = Student.objects.select_related(
-        "branch",
-        "user",
-    ).all()
-
+    queryset = Student.objects.select_related("branch", "user").all()
     serializer_class = StudentSerializer
     permission_classes = [IsAuthenticated]
+
+    def perform_destroy(self, instance):
+        user = instance.user
+        email = (instance.email or "").strip()
+
+        with transaction.atomic():
+            instance.delete()
+
+            if user is not None:
+                user.delete()
+            elif email:
+                User.objects.filter(email__iexact=email).exclude(
+                    is_superuser=True
+                ).delete()

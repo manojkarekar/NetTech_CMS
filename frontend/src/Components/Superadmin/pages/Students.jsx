@@ -25,6 +25,7 @@ const emptyForm = {
   password: "",
   confirmPassword: "",
   name: "",
+  course_code: "",
   student_class: "",
   email: "",
   phone: "",
@@ -35,8 +36,7 @@ const emptyForm = {
 const inputClass =
   "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100";
 
-const labelClass =
-  "mb-2 block text-sm font-medium text-slate-700";
+const labelClass = "mb-2 block text-sm font-medium text-slate-700";
 
 const buttonPrimary =
   "inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50";
@@ -70,8 +70,7 @@ function getStudentList(response) {
   if (Array.isArray(response)) return response;
   if (Array.isArray(response?.results)) return response.results;
   if (Array.isArray(response?.data)) return response.data;
-  if (Array.isArray(response?.data?.results))
-    return response.data.results;
+  if (Array.isArray(response?.data?.results)) return response.data.results;
 
   return [];
 }
@@ -80,19 +79,33 @@ function getBranchList(response) {
   if (Array.isArray(response)) return response;
   if (Array.isArray(response?.results)) return response.results;
   if (Array.isArray(response?.data)) return response.data;
-  if (Array.isArray(response?.data?.results))
-    return response.data.results;
+  if (Array.isArray(response?.data?.results)) return response.data.results;
 
   return [];
 }
 
 function getStudentBranchId(student) {
-  return String(
-    student.branch?.id ??
-      student.branch_id ??
-      student.branch ??
-      ""
+  return String(student.branch?.id ?? student.branch_id ?? student.branch ?? "");
+}
+
+function getStudentBranchName(student, branches) {
+  return (
+    student.branch_name ||
+    student.branch?.name ||
+    branches.find(
+      (branch) => String(branch.id) === getStudentBranchId(student)
+    )?.name ||
+    ""
   );
+}
+
+function getStudentCourseCode(student) {
+  return student.course_code || student.course?.code || "";
+}
+
+function getStudentCourseName(student) {
+  const raw = student.course_name || student.student_class || "";
+  return /^CRS-\d+$/i.test(raw.trim()) ? "" : raw;
 }
 
 function StatusBadge({ status }) {
@@ -111,7 +124,6 @@ function StatusBadge({ status }) {
           active ? "bg-emerald-500" : "bg-slate-400"
         }`}
       />
-
       {active ? "Active" : "Inactive"}
     </span>
   );
@@ -131,8 +143,7 @@ function StudentModal({
   onSubmit,
 }) {
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] =
-    useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   if (!open) return null;
 
@@ -157,11 +168,8 @@ function StudentModal({
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-5">
           <div>
             <h2 className="text-xl font-bold text-slate-900">
-              {editingStudent
-                ? "Edit Student"
-                : "Create Student"}
+              {editingStudent ? "Edit Student" : "Create Student"}
             </h2>
-
             <p className="mt-1 text-sm text-slate-500">
               {editingStudent
                 ? "Update student profile information."
@@ -180,9 +188,7 @@ function StudentModal({
 
         <form onSubmit={onSubmit}>
           <div className="space-y-6 p-6">
-
             {/* LOGIN CREDENTIALS */}
-
             {!editingStudent && (
               <div className="space-y-4">
                 <h3 className="font-semibold text-slate-900">
@@ -190,10 +196,7 @@ function StudentModal({
                 </h3>
 
                 <div>
-                  <label className={labelClass}>
-                    Email Address *
-                  </label>
-
+                  <label className={labelClass}>Email Address *</label>
                   <input
                     className={inputClass}
                     name="email"
@@ -207,14 +210,9 @@ function StudentModal({
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
-
                   {/* PASSWORD */}
-
                   <div>
-                    <label className={labelClass}>
-                      Password *
-                    </label>
-
+                    <label className={labelClass}>Password *</label>
                     <div className="relative">
                       <input
                         className={`${inputClass} pr-12`}
@@ -227,44 +225,27 @@ function StudentModal({
                         minLength={8}
                         required
                       />
-
                       <button
                         type="button"
-                        onClick={() =>
-                          setShowPassword((value) => !value)
-                        }
+                        onClick={() => setShowPassword((value) => !value)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-indigo-600"
                         aria-label={
-                          showPassword
-                            ? "Hide password"
-                            : "Show password"
+                          showPassword ? "Hide password" : "Show password"
                         }
                       >
-                        {showPassword ? (
-                          <EyeOff size={18} />
-                        ) : (
-                          <Eye size={18} />
-                        )}
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
                     </div>
                   </div>
 
                   {/* CONFIRM PASSWORD */}
-
                   <div>
-                    <label className={labelClass}>
-                      Confirm Password *
-                    </label>
-
+                    <label className={labelClass}>Confirm Password *</label>
                     <div className="relative">
                       <input
                         className={`${inputClass} pr-12`}
                         name="confirmPassword"
-                        type={
-                          showConfirmPassword
-                            ? "text"
-                            : "password"
-                        }
+                        type={showConfirmPassword ? "text" : "password"}
                         value={form.confirmPassword}
                         onChange={handleChange}
                         placeholder="Re-enter your password"
@@ -272,13 +253,10 @@ function StudentModal({
                         minLength={8}
                         required
                       />
-
                       <button
                         type="button"
                         onClick={() =>
-                          setShowConfirmPassword(
-                            (value) => !value
-                          )
+                          setShowConfirmPassword((value) => !value)
                         }
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-indigo-600"
                         aria-label={
@@ -312,28 +290,21 @@ function StudentModal({
                 </div>
 
                 <p className="text-xs text-slate-500">
-                  The student can use their email and password
-                  to log in.
+                  The student can use their email and password to log in.
                 </p>
               </div>
             )}
 
             {/* PERSONAL INFORMATION */}
-
             <div>
               <h3 className="mb-4 font-semibold text-slate-900">
                 Personal Information
               </h3>
 
               <div className="grid gap-4 md:grid-cols-2">
-
                 {/* NAME */}
-
                 <div>
-                  <label className={labelClass}>
-                    Full Name *
-                  </label>
-
+                  <label className={labelClass}>Full Name *</label>
                   <input
                     className={inputClass}
                     name="name"
@@ -345,13 +316,9 @@ function StudentModal({
                 </div>
 
                 {/* EMAIL WHEN EDITING */}
-
                 {editingStudent && (
                   <div>
-                    <label className={labelClass}>
-                      Email Address *
-                    </label>
-
+                    <label className={labelClass}>Email Address *</label>
                     <input
                       className={inputClass}
                       name="email"
@@ -365,12 +332,8 @@ function StudentModal({
                 )}
 
                 {/* PHONE */}
-
                 <div>
-                  <label className={labelClass}>
-                    Phone Number *
-                  </label>
-
+                  <label className={labelClass}>Phone Number *</label>
                   <input
                     className={inputClass}
                     name="phone"
@@ -383,74 +346,60 @@ function StudentModal({
                   />
                 </div>
 
-                {/* COURSE */}
-
+                {/* COURSE CODE */}
                 <div>
-                  <label className={labelClass}>
-                    Class / Course *
-                  </label>
-
+                  <label className={labelClass}>Course Code *</label>
                   <input
-                    className={inputClass}
-                    name="student_class"
-                    value={form.student_class}
+                    className={`${inputClass} uppercase`}
+                    name="course_code"
+                    value={form.course_code}
                     onChange={handleChange}
-                    placeholder="e.g. Full Stack Development"
+                    placeholder="e.g. CRS-101"
                     required
                   />
                 </div>
 
                 {/* BRANCH DROPDOWN */}
-<div>
-  <label className={labelClass}>
-    Branch *
-  </label>
+                <div>
+                  <label className={labelClass}>Branch *</label>
+                  <div className="relative">
+                    <select
+                      className={`${inputClass} appearance-none pr-10`}
+                      name="branch"
+                      value={form.branch}
+                      onChange={handleChange}
+                      required
+                      disabled={branchesLoading}
+                    >
+                      <option value="">
+                        {branchesLoading
+                          ? "Loading branches..."
+                          : "Select Branch"}
+                      </option>
 
-  <div className="relative">
-    <select
-      className={`${inputClass} appearance-none pr-10`}
-      name="branch"
-      value={form.branch}
-      onChange={handleChange}
-      required
-      disabled={branchesLoading}
-    >
-      <option value="">
-        {branchesLoading
-          ? "Loading branches..."
-          : "Select Branch"}
-      </option>
+                      {branches.map((branch) => (
+                        <option key={branch.id} value={String(branch.id)}>
+                          {branch.name}
+                        </option>
+                      ))}
+                    </select>
 
-      {branches.map((branch) => (
-        <option
-          key={branch.id}
-          value={String(branch.id)}
-        >
-          {branch.name}
-        </option>
-      ))}
-    </select>
+                    <ChevronDown
+                      size={16}
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+                  </div>
 
-    <ChevronDown
-      size={16}
-      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-    />
-  </div>
-
-  {!branchesLoading && branches.length === 0 && (
-    <p className="mt-2 text-xs text-red-600">
-      No branches available. Create a branch first.
-    </p>
-  )}
-</div>
+                  {!branchesLoading && branches.length === 0 && (
+                    <p className="mt-2 text-xs text-red-600">
+                      No branches available. Create a branch first.
+                    </p>
+                  )}
+                </div>
 
                 {/* STATUS */}
-
                 <div>
-                  <label className={labelClass}>
-                    Account Status
-                  </label>
-
+                  <label className={labelClass}>Account Status</label>
                   <select
                     className={inputClass}
                     name="status"
@@ -466,7 +415,6 @@ function StudentModal({
           </div>
 
           {/* FOOTER */}
-
           <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50 px-6 py-5 sm:flex-row sm:justify-end">
             <button
               type="button"
@@ -484,18 +432,13 @@ function StudentModal({
             >
               {saving ? (
                 <>
-                  <Loader2
-                    size={18}
-                    className="animate-spin"
-                  />
+                  <Loader2 size={18} className="animate-spin" />
                   Saving...
                 </>
               ) : (
                 <>
                   <Plus size={18} />
-                  {editingStudent
-                    ? "Update Student"
-                    : "Create Student"}
+                  {editingStudent ? "Update Student" : "Create Student"}
                 </>
               )}
             </button>
@@ -511,13 +454,9 @@ function StudentModal({
 function StudentDetailsModal({ student, branches, onClose }) {
   if (!student) return null;
 
-  const branchName =
-    student.branch?.name ||
-    branches.find(
-      (branch) =>
-        String(branch.id) === getStudentBranchId(student)
-    )?.name ||
-    "—";
+  const branchName = getStudentBranchName(student, branches) || "—";
+  const courseCode = getStudentCourseCode(student) || "—";
+  const courseName = getStudentCourseName(student) || "—";
 
   return (
     <div
@@ -529,9 +468,7 @@ function StudentDetailsModal({ student, branches, onClose }) {
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-900">
-            Student Details
-          </h2>
+          <h2 className="text-xl font-bold text-slate-900">Student Details</h2>
 
           <button
             type="button"
@@ -548,14 +485,8 @@ function StudentDetailsModal({ student, branches, onClose }) {
           </div>
 
           <div>
-            <h3 className="font-bold text-slate-900">
-              {student.name}
-            </h3>
-
-            <p className="text-sm text-slate-500">
-              {student.student_class}
-            </p>
-
+            <h3 className="font-bold text-slate-900">{student.name}</h3>
+            <p className="text-sm text-slate-500">{courseName}</p>
             <div className="mt-2">
               <StatusBadge status={student.status} />
             </div>
@@ -565,26 +496,16 @@ function StudentDetailsModal({ student, branches, onClose }) {
         <div className="space-y-4">
           <DetailRow label="Email" value={student.email} />
           <DetailRow label="Phone" value={student.phone} />
-          <DetailRow
-            label="Class / Course"
-            value={student.student_class}
-          />
+          <DetailRow label="Course" value={courseName} />
+          <DetailRow label="Course Code" value={courseCode} />
           <DetailRow label="Branch" value={branchName} />
-          <DetailRow
-            label="Section"
-            value={student.section || "—"}
-          />
-          <DetailRow
-            label="Percentage"
-            value={`${student.percentage ?? 0}%`}
-          />
+          <DetailRow label="Section" value={student.section || "—"} />
+          <DetailRow label="Percentage" value={`${student.percentage ?? 0}%`} />
           <DetailRow
             label="Created"
             value={
               student.created_at
-                ? new Date(
-                    student.created_at
-                  ).toLocaleDateString()
+                ? new Date(student.created_at).toLocaleDateString()
                 : "—"
             }
           />
@@ -605,10 +526,7 @@ function StudentDetailsModal({ student, branches, onClose }) {
 function DetailRow({ label, value }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
-      <span className="text-sm text-slate-500">
-        {label}
-      </span>
-
+      <span className="text-sm text-slate-500">{label}</span>
       <span className="max-w-[65%] break-words text-right text-sm font-medium text-slate-900">
         {value}
       </span>
@@ -638,14 +556,11 @@ const Students = () => {
 
   const [form, setForm] = useState(emptyForm);
 
-  // ================= LOAD STUDENTS =================
-
   const loadStudents = async () => {
     setError("");
 
     try {
       const response = await studentService.getStudents();
-
       setStudents(getStudentList(response));
     } catch (err) {
       console.error("Failed to load students:", err);
@@ -655,14 +570,11 @@ const Students = () => {
     }
   };
 
-  // ================= LOAD BRANCHES =================
-
   const loadBranches = async () => {
     setBranchesLoading(true);
 
     try {
       const response = await branchService.getBranches();
-
       setBranches(getBranchList(response));
     } catch (err) {
       console.error("Failed to load branches:", err);
@@ -677,11 +589,10 @@ const Students = () => {
 
     const fetchData = async () => {
       try {
-        const [studentResponse, branchResponse] =
-          await Promise.all([
-            studentService.getStudents(),
-            branchService.getBranches(),
-          ]);
+        const [studentResponse, branchResponse] = await Promise.all([
+          studentService.getStudents(),
+          branchService.getBranches(),
+        ]);
 
         if (!ignore) {
           setStudents(getStudentList(studentResponse));
@@ -706,8 +617,6 @@ const Students = () => {
     };
   }, []);
 
-  // ================= FILTER STUDENTS =================
-
   const filteredStudents = useMemo(() => {
     return students.filter((student) => {
       const searchValue = search.toLowerCase();
@@ -716,25 +625,19 @@ const Students = () => {
         student.name?.toLowerCase().includes(searchValue) ||
         student.email?.toLowerCase().includes(searchValue) ||
         student.phone?.toLowerCase().includes(searchValue) ||
-        student.student_class?.toLowerCase().includes(searchValue);
+        getStudentCourseName(student).toLowerCase().includes(searchValue) ||
+        getStudentCourseCode(student).toLowerCase().includes(searchValue);
 
       const matchesStatus =
-        statusFilter === "ALL" ||
-        student.status === statusFilter;
+        statusFilter === "ALL" || student.status === statusFilter;
 
       const matchesBranch =
         branchFilter === "ALL" ||
         getStudentBranchId(student) === String(branchFilter);
 
-      return (
-        matchesSearch &&
-        matchesStatus &&
-        matchesBranch
-      );
+      return matchesSearch && matchesStatus && matchesBranch;
     });
   }, [students, search, statusFilter, branchFilter]);
-
-  // ================= STATISTICS =================
 
   const activeStudents = students.filter(
     (student) => student.status === "ACTIVE"
@@ -744,15 +647,11 @@ const Students = () => {
     (student) => student.status === "INACTIVE"
   ).length;
 
-  // ================= CREATE MODAL =================
-
   const openCreateModal = () => {
     setEditingStudent(null);
     setForm({ ...emptyForm });
     setModalOpen(true);
   };
-
-  // ================= EDIT MODAL =================
 
   const openEditModal = (student) => {
     setEditingStudent(student);
@@ -760,7 +659,8 @@ const Students = () => {
     setForm({
       ...emptyForm,
       name: student.name || "",
-      student_class: student.student_class || "",
+      course_code: getStudentCourseCode(student),
+      student_class: getStudentCourseName(student),
       email: student.email || "",
       phone: student.phone || "",
       branch: getStudentBranchId(student),
@@ -771,18 +671,19 @@ const Students = () => {
     setModalOpen(true);
   };
 
-  // ================= CLOSE MODAL =================
-
   const closeModal = () => {
     setModalOpen(false);
     setEditingStudent(null);
     setForm({ ...emptyForm });
   };
 
-  // ================= SAVE STUDENT =================
-
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (!form.course_code.trim()) {
+      alert("Please enter a course code.");
+      return;
+    }
 
     if (!form.branch) {
       alert("Please select a branch.");
@@ -791,16 +692,12 @@ const Students = () => {
 
     if (!editingStudent) {
       if (form.password.length < 8) {
-        alert(
-          "Password must be at least 8 characters long."
-        );
+        alert("Password must be at least 8 characters long.");
         return;
       }
 
       if (form.password !== form.confirmPassword) {
-        alert(
-          "Password and Confirm Password do not match."
-        );
+        alert("Password and Confirm Password do not match.");
         return;
       }
     }
@@ -809,43 +706,32 @@ const Students = () => {
     setError("");
 
     try {
+      const normalizedCourseCode = form.course_code.trim().toUpperCase();
       const payload = {
-  name: form.name.trim(),
-  student_class: form.student_class.trim(),
-  email: form.email.trim().toLowerCase(),
-  phone: form.phone.trim(),
-  branch_id: Number(form.branch),
-  password: form.password,
-  status: form.status,
-};
+        name: form.name.trim(),
+        course_code: normalizedCourseCode,
+        email: form.email.trim().toLowerCase(),
+        phone: form.phone.trim(),
+        branch_id: Number(form.branch),
+        status: form.status,
+      };
 
       if (editingStudent) {
-        await studentService.updateStudent(
-          editingStudent.id,
-          payload
-        );
+        await studentService.updateStudent(editingStudent.id, payload);
       } else {
         payload.password = form.password;
-
-        // confirmPassword is only used for frontend validation.
-        // Do not send it to the backend.
-
         await studentService.createStudent(payload);
       }
 
       await loadStudents();
-
       closeModal();
     } catch (err) {
       console.error("Student save failed:", err);
-
       alert(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
-
-  // ================= DELETE STUDENT =================
 
   const handleDelete = async (student) => {
     const confirmed = window.confirm(
@@ -856,70 +742,48 @@ const Students = () => {
 
     try {
       await studentService.deleteStudent(student.id);
-
       setStudents((previous) =>
-        previous.filter(
-          (item) => item.id !== student.id
-        )
+        previous.filter((item) => item.id !== student.id)
       );
     } catch (err) {
       console.error("Student delete failed:", err);
-
       alert(getErrorMessage(err));
     }
   };
-
-  // ================= EXPORT CSV =================
 
   const exportCSV = () => {
     const headers = [
       "Name",
       "Email",
       "Phone",
-      "Class",
+      "Course",
+      "Course Code",
       "Branch",
       "Status",
     ];
 
-    const rows = filteredStudents.map((student) => {
-      const branchName =
-        student.branch?.name ||
-        branches.find(
-          (branch) =>
-            String(branch.id) ===
-            getStudentBranchId(student)
-        )?.name ||
-        "";
-
-      return [
-        student.name,
-        student.email,
-        student.phone,
-        student.student_class,
-        branchName,
-        student.status,
-      ];
-    });
+    const rows = filteredStudents.map((student) => [
+      student.name,
+      student.email,
+      student.phone,
+      getStudentCourseName(student),
+      getStudentCourseCode(student),
+      getStudentBranchName(student, branches),
+      student.status,
+    ]);
 
     const csv = [headers, ...rows]
       .map((row) =>
         row
           .map((value) => {
-            const safeValue = String(value ?? "").replace(
-              /"/g,
-              '""'
-            );
-
+            const safeValue = String(value ?? "").replace(/"/g, '""');
             return `"${safeValue}"`;
           })
           .join(",")
       )
       .join("\n");
 
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
 
     const link = document.createElement("a");
@@ -930,22 +794,16 @@ const Students = () => {
     URL.revokeObjectURL(url);
   };
 
-  // ================= UI =================
-
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
-
         {/* HEADER */}
-
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="mb-2 flex items-center gap-2 text-sm text-slate-500">
               <span>Dashboard</span>
               <span>/</span>
-              <span className="text-indigo-600">
-                Students
-              </span>
+              <span className="text-indigo-600">Students</span>
             </div>
 
             <h1 className="text-3xl font-bold tracking-tight text-slate-900">
@@ -979,12 +837,9 @@ const Students = () => {
         </div>
 
         {/* ERROR */}
-
         {error && (
           <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between">
-            <span className="whitespace-pre-wrap">
-              {error}
-            </span>
+            <span className="whitespace-pre-wrap">{error}</span>
 
             <button
               type="button"
@@ -1001,7 +856,6 @@ const Students = () => {
         )}
 
         {/* STATISTICS */}
-
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <StatCard
             title="Total Students"
@@ -1026,57 +880,42 @@ const Students = () => {
         </div>
 
         {/* STUDENTS TABLE */}
-
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-
           {/* SEARCH AND FILTERS */}
-
           <div className="flex flex-col gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                All Students
-              </h2>
-
+              <h2 className="text-lg font-bold text-slate-900">All Students</h2>
               <p className="mt-1 text-sm text-slate-500">
                 {filteredStudents.length} student records found
               </p>
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
-
               {/* SEARCH */}
-
               <div className="relative">
                 <Search
                   size={18}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                 />
-
                 <input
                   className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-indigo-500 sm:w-64"
                   placeholder="Search students..."
                   value={search}
-                  onChange={(event) =>
-                    setSearch(event.target.value)
-                  }
+                  onChange={(event) => setSearch(event.target.value)}
                 />
               </div>
 
               {/* STATUS FILTER */}
-
               <div className="relative">
                 <select
                   className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-4 pr-10 text-sm outline-none focus:border-indigo-500 sm:w-40"
                   value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value)
-                  }
+                  onChange={(event) => setStatusFilter(event.target.value)}
                 >
                   <option value="ALL">All Status</option>
                   <option value="ACTIVE">Active</option>
                   <option value="INACTIVE">Inactive</option>
                 </select>
-
                 <ChevronDown
                   size={16}
                   className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -1084,32 +923,22 @@ const Students = () => {
               </div>
 
               {/* BRANCH FILTER */}
-
               <div className="relative">
                 <select
                   className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-4 pr-10 text-sm outline-none focus:border-indigo-500 sm:w-48"
                   value={branchFilter}
-                  onChange={(event) =>
-                    setBranchFilter(event.target.value)
-                  }
+                  onChange={(event) => setBranchFilter(event.target.value)}
                   disabled={branchesLoading}
                 >
                   <option value="ALL">
-                    {branchesLoading
-                      ? "Loading branches..."
-                      : "All Branches"}
+                    {branchesLoading ? "Loading branches..." : "All Branches"}
                   </option>
-
                   {branches.map((branch) => (
-                    <option
-                      key={branch.id}
-                      value={String(branch.id)}
-                    >
+                    <option key={branch.id} value={String(branch.id)}>
                       {branch.name}
                     </option>
                   ))}
                 </select>
-
                 <Building2
                   size={16}
                   className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -1119,17 +948,10 @@ const Students = () => {
           </div>
 
           {/* LOADING */}
-
           {loading ? (
             <div className="flex min-h-72 flex-col items-center justify-center gap-3 text-slate-500">
-              <Loader2
-                size={32}
-                className="animate-spin text-indigo-600"
-              />
-
-              <p className="text-sm">
-                Loading students...
-              </p>
+              <Loader2 size={32} className="animate-spin text-indigo-600" />
+              <p className="text-sm">Loading students...</p>
             </div>
           ) : filteredStudents.length === 0 ? (
             <div className="flex min-h-72 flex-col items-center justify-center px-6 text-center">
@@ -1140,10 +962,8 @@ const Students = () => {
               <h3 className="font-semibold text-slate-900">
                 No students found
               </h3>
-
               <p className="mt-2 max-w-sm text-sm text-slate-500">
-                Add a new student or change your search
-                and branch filters.
+                Add a new student or change your search and branch filters.
               </p>
 
               <button
@@ -1172,13 +992,9 @@ const Students = () => {
                 <tbody className="divide-y divide-slate-100">
                   {filteredStudents.map((student) => {
                     const branchName =
-                      student.branch?.name ||
-                      branches.find(
-                        (branch) =>
-                          String(branch.id) ===
-                          getStudentBranchId(student)
-                      )?.name ||
-                      "—";
+                      getStudentBranchName(student, branches) || "—";
+                    const courseName = getStudentCourseName(student);
+                    const courseCode = getStudentCourseCode(student);
 
                     return (
                       <tr
@@ -1186,20 +1002,16 @@ const Students = () => {
                         className="transition hover:bg-slate-50"
                       >
                         {/* STUDENT */}
-
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 font-bold text-indigo-700">
-                              {student.name
-                                ?.charAt(0)
-                                ?.toUpperCase() || "S"}
+                              {student.name?.charAt(0)?.toUpperCase() || "S"}
                             </div>
 
                             <div>
                               <p className="font-semibold text-slate-900">
                                 {student.name}
                               </p>
-
                               <p className="mt-1 text-xs text-slate-500">
                                 {student.email}
                               </p>
@@ -1208,15 +1020,18 @@ const Students = () => {
                         </td>
 
                         {/* COURSE */}
-
                         <td className="px-5 py-4">
                           <p className="text-sm font-medium text-slate-800">
-                            {student.student_class}
+                            {courseName || "—"}
                           </p>
+                          {courseCode && (
+                            <p className="mt-1 text-xs text-slate-500">
+                              {courseCode}
+                            </p>
+                          )}
                         </td>
 
                         {/* BRANCH */}
-
                         <td className="px-5 py-4">
                           <span className="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700">
                             <Building2 size={14} />
@@ -1225,37 +1040,28 @@ const Students = () => {
                         </td>
 
                         {/* PHONE */}
-
                         <td className="px-5 py-4 text-sm text-slate-600">
                           {student.phone}
                         </td>
 
                         {/* STATUS */}
-
                         <td className="px-5 py-4">
-                          <StatusBadge
-                            status={student.status}
-                          />
+                          <StatusBadge status={student.status} />
                         </td>
 
                         {/* ACTIONS */}
-
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-1">
                             <ActionButton
                               title="View"
-                              onClick={() =>
-                                setViewStudent(student)
-                              }
+                              onClick={() => setViewStudent(student)}
                             >
                               <Eye size={17} />
                             </ActionButton>
 
                             <ActionButton
                               title="Edit"
-                              onClick={() =>
-                                openEditModal(student)
-                              }
+                              onClick={() => openEditModal(student)}
                             >
                               <Pencil size={17} />
                             </ActionButton>
@@ -1263,9 +1069,7 @@ const Students = () => {
                             <ActionButton
                               title="Delete"
                               danger
-                              onClick={() =>
-                                handleDelete(student)
-                              }
+                              onClick={() => handleDelete(student)}
                             >
                               <Trash2 size={17} />
                             </ActionButton>
@@ -1280,18 +1084,15 @@ const Students = () => {
           )}
 
           {/* TABLE FOOTER */}
-
           {!loading && filteredStudents.length > 0 && (
             <div className="border-t border-slate-100 px-5 py-4 text-sm text-slate-500">
-              Showing {filteredStudents.length} of{" "}
-              {students.length} students
+              Showing {filteredStudents.length} of {students.length} students
             </div>
           )}
         </div>
       </div>
 
       {/* CREATE / EDIT MODAL */}
-
       <StudentModal
         open={modalOpen}
         editingStudent={editingStudent}
@@ -1305,7 +1106,6 @@ const Students = () => {
       />
 
       {/* STUDENT DETAILS MODAL */}
-
       <StudentDetailsModal
         student={viewStudent}
         branches={branches}
@@ -1317,23 +1117,13 @@ const Students = () => {
 
 // ================= STAT CARD =================
 
-function StatCard({
-  title,
-  value,
-  icon,
-  iconClass,
-}) {
+function StatCard({ title, value, icon, iconClass }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm font-medium text-slate-500">
-            {title}
-          </p>
-
-          <p className="mt-3 text-3xl font-bold text-slate-900">
-            {value}
-          </p>
+          <p className="text-sm font-medium text-slate-500">{title}</p>
+          <p className="mt-3 text-3xl font-bold text-slate-900">{value}</p>
         </div>
 
         <div
@@ -1358,12 +1148,7 @@ function TableHeader({ children }) {
 
 // ================= ACTION BUTTON =================
 
-function ActionButton({
-  children,
-  title,
-  danger,
-  onClick,
-}) {
+function ActionButton({ children, title, danger, onClick }) {
   return (
     <button
       type="button"

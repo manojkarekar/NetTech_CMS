@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bell,
   CheckCheck,
@@ -10,90 +9,13 @@ import {
   Building2,
   ShieldAlert,
   CalendarDays,
-//   MessageSquare,
-//   MoreHorizontal,
   ArrowUpRight,
   Trash2,
-//   Mail,
   SlidersHorizontal,
   Clock,
   X,
 } from "lucide-react";
-
-const initialData = [
-  {
-    id: 1,
-    title: "New student admission received",
-    description: "A new admission application has been submitted for the Andheri branch.",
-    category: "Admissions",
-    time: "5 minutes ago",
-    date: "Today",
-    unread: true,
-    priority: "High",
-    icon: GraduationCap,
-    color: "bg-blue-50 text-blue-600",
-  },
-  {
-    id: 2,
-    title: "New employee added",
-    description: "Rahul Sharma has been added as a Branch Manager.",
-    category: "Employees",
-    time: "25 minutes ago",
-    date: "Today",
-    unread: true,
-    priority: "Normal",
-    icon: Users,
-    color: "bg-purple-50 text-purple-600",
-  },
-  {
-    id: 3,
-    title: "Fee payment received",
-    description: "Payment of ₹25,000 has been received from a student.",
-    category: "Finance",
-    time: "1 hour ago",
-    date: "Today",
-    unread: true,
-    priority: "Normal",
-    icon: CreditCard,
-    color: "bg-emerald-50 text-emerald-600",
-  },
-  {
-    id: 4,
-    title: "Branch performance report",
-    description: "The monthly performance report for the Pune branch is ready.",
-    category: "Reports",
-    time: "3 hours ago",
-    date: "Today",
-    unread: false,
-    priority: "Normal",
-    icon: Building2,
-    color: "bg-orange-50 text-orange-600",
-  },
-  {
-    id: 5,
-    title: "Security alert",
-    description: "A new login was detected from an unrecognized device.",
-    category: "Security",
-    time: "Yesterday",
-    date: "Yesterday",
-    unread: false,
-    priority: "High",
-    icon: ShieldAlert,
-    color: "bg-red-50 text-red-600",
-  },
-  {
-    id: 6,
-    title: "Upcoming examination",
-    description: "The next examination schedule requires your approval.",
-    category: "Academics",
-    time: "Yesterday",
-    date: "Yesterday",
-    unread: false,
-    priority: "Normal",
-    icon: CalendarDays,
-    color: "bg-cyan-50 text-cyan-600",
-  },
-];
+import notificationService from "../../../Services/notificationService";
 
 const categories = [
   "All",
@@ -105,60 +27,161 @@ const categories = [
   "Academics",
 ];
 
+function getCategoryVisuals(category, notificationType) {
+  const key = String(category || notificationType || "").toLowerCase();
+
+  if (key.includes("finance") || key.includes("payment")) {
+    return { icon: CreditCard, color: "bg-emerald-50 text-emerald-600" };
+  }
+  if (key.includes("employee")) {
+    return { icon: Users, color: "bg-purple-50 text-purple-600" };
+  }
+  if (key.includes("report") || key.includes("announcement")) {
+    return { icon: Building2, color: "bg-orange-50 text-orange-600" };
+  }
+  if (key.includes("security")) {
+    return { icon: ShieldAlert, color: "bg-red-50 text-red-600" };
+  }
+  if (
+    key.includes("academic") ||
+    key.includes("exam") ||
+    key.includes("assignment") ||
+    key.includes("doubt")
+  ) {
+    return { icon: CalendarDays, color: "bg-cyan-50 text-cyan-600" };
+  }
+  return { icon: GraduationCap, color: "bg-blue-50 text-blue-600" };
+}
+
+function formatFallbackTime(isoDate) {
+  if (!isoDate) return "Just now";
+  const created = new Date(isoDate);
+  if (Number.isNaN(created.getTime())) return String(isoDate);
+
+  const diffSeconds = Math.floor((Date.now() - created.getTime()) / 1000);
+  if (diffSeconds < 60) return "Just now";
+  if (diffSeconds < 3600) {
+    const mins = Math.floor(diffSeconds / 60);
+    return `${mins} minute${mins === 1 ? "" : "s"} ago`;
+  }
+  if (diffSeconds < 86400) {
+    const hrs = Math.floor(diffSeconds / 3600);
+    return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
+  }
+  if (diffSeconds < 172800) return "Yesterday";
+  return created.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function extractList(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.results)) return payload.results;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+}
+
+function normalizeNotification(item) {
+  const category = item.category || "Admissions";
+  const { icon, color } = getCategoryVisuals(category, item.notification_type);
+  return {
+    id: item.id,
+    title: item.title || "Notification",
+    description: item.message || item.description || "",
+    category,
+    time: item.time || formatFallbackTime(item.created_at),
+    unread: !item.is_read,
+    priority: item.priority || "Normal",
+    relatedUrl: item.related_url || "",
+    icon,
+    color,
+  };
+}
+
 const Notifications = () => {
-  const [notifications, setNotifications] = useState(initialData);
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const [activeTab, setActiveTab] = useState("All");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
 
-  const unreadCount = notifications.filter(
-    (item) => item.unread
-  ).length;
+  const loadNotifications = useCallback(async () => {
+    setLoading(true);
+    setErrorMessage("");
+    try {
+      const response = await notificationService.getNotifications();
+      setNotifications(extractList(response).map(normalizeNotification));
+    } catch (err) {
+      setErrorMessage(err?.message || "Failed to load notifications.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
+
+  const unreadCount = notifications.filter((item) => item.unread).length;
 
   const filtered = useMemo(() => {
     return notifications.filter((item) => {
       const matchesCategory =
-        activeCategory === "All" ||
-        item.category === activeCategory;
+        activeCategory === "All" || item.category === activeCategory;
 
       const matchesTab =
         activeTab === "All" ||
         (activeTab === "Unread" && item.unread) ||
         (activeTab === "Read" && !item.unread);
 
+      const query = search.toLowerCase();
       const matchesSearch =
-        item.title.toLowerCase().includes(search.toLowerCase()) ||
-        item.description.toLowerCase().includes(search.toLowerCase());
+        item.title.toLowerCase().includes(query) ||
+        item.description.toLowerCase().includes(query);
 
       return matchesCategory && matchesTab && matchesSearch;
     });
   }, [notifications, activeCategory, activeTab, search]);
 
-  const markRead = (id) => {
+  const markRead = async (id) => {
     setNotifications((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, unread: false } : item
-      )
+      prev.map((item) => (item.id === id ? { ...item, unread: false } : item))
     );
+    try {
+      await notificationService.markRead(id);
+    } catch (err) {
+      setErrorMessage(err?.message || "Failed to mark notification as read.");
+      loadNotifications();
+    }
   };
 
-  const markAllRead = () => {
-    setNotifications((prev) =>
-      prev.map((item) => ({ ...item, unread: false }))
-    );
+  const markAllRead = async () => {
+    setNotifications((prev) => prev.map((item) => ({ ...item, unread: false })));
+    try {
+      await notificationService.markAllRead();
+    } catch (err) {
+      setErrorMessage(err?.message || "Failed to mark all as read.");
+      loadNotifications();
+    }
   };
 
-  const removeNotification = (id) => {
-    setNotifications((prev) =>
-      prev.filter((item) => item.id !== id)
-    );
+  const removeNotification = async (id) => {
+    setNotifications((prev) => prev.filter((item) => item.id !== id));
     setSelected(null);
+    try {
+      await notificationService.deleteNotification(id);
+    } catch (err) {
+      setErrorMessage(err?.message || "Failed to delete notification.");
+      loadNotifications();
+    }
   };
 
   return (
     <div className="min-h-full bg-[#f4f7f9] p-4 md:p-7">
-
       {/* Header */}
       <div className="flex flex-wrap justify-between items-center gap-4 mb-7">
         <div>
@@ -178,7 +201,8 @@ const Notifications = () => {
 
         <button
           onClick={markAllRead}
-          className="flex items-center gap-2 bg-[#17384f] hover:bg-[#24516c] text-white rounded-lg px-4 py-3 text-xs"
+          disabled={unreadCount === 0}
+          className="flex items-center gap-2 bg-[#17384f] hover:bg-[#24516c] disabled:opacity-50 text-white rounded-lg px-4 py-3 text-xs"
         >
           <CheckCheck size={15} />
           Mark all as read
@@ -187,7 +211,6 @@ const Notifications = () => {
 
       {/* Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <p className="text-xs text-slate-500">Total notifications</p>
           <h2 className="text-2xl font-semibold text-[#17384f] mt-2">
@@ -213,19 +236,20 @@ const Notifications = () => {
           <h2 className="text-2xl font-semibold text-emerald-600 mt-2">
             {notifications.length - unreadCount}
           </h2>
-          <p className="text-[10px] text-slate-400 mt-2">
-            Already reviewed
-          </p>
+          <p className="text-[10px] text-slate-400 mt-2">Already reviewed</p>
         </div>
-
       </div>
+
+      {errorMessage && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          {errorMessage}
+        </div>
+      )}
 
       {/* Main Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-[230px_minmax(0,1fr)] gap-5">
-
         {/* Left Category Panel */}
         <aside className="bg-white border border-slate-200 rounded-xl p-4 h-fit">
-
           <h3 className="text-sm font-semibold text-[#17384f] mb-4">
             Categories
           </h3>
@@ -235,9 +259,8 @@ const Notifications = () => {
               const count =
                 category === "All"
                   ? notifications.length
-                  : notifications.filter(
-                      (item) => item.category === category
-                    ).length;
+                  : notifications.filter((item) => item.category === category)
+                      .length;
 
               return (
                 <button
@@ -270,10 +293,8 @@ const Notifications = () => {
 
         {/* Notification Feed */}
         <section className="bg-white border border-slate-200 rounded-xl overflow-hidden min-w-0">
-
           {/* Feed Header */}
           <div className="p-4 md:p-5 border-b border-slate-100">
-
             <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
               <div>
                 <h3 className="font-semibold text-[#17384f] text-sm">
@@ -291,7 +312,6 @@ const Notifications = () => {
             </div>
 
             <div className="flex flex-wrap justify-between gap-3">
-
               <div className="flex items-center gap-1">
                 {["All", "Unread", "Read"].map((tab) => (
                   <button
@@ -317,14 +337,16 @@ const Notifications = () => {
                   className="text-xs outline-none w-full"
                 />
               </div>
-
             </div>
           </div>
 
           {/* Feed Items */}
           <div className="divide-y divide-slate-100">
-
-            {filtered.length > 0 ? (
+            {loading ? (
+              <div className="py-16 text-center text-sm text-slate-500">
+                Loading notifications...
+              </div>
+            ) : filtered.length > 0 ? (
               filtered.map((item) => {
                 const Icon = item.icon;
 
@@ -335,13 +357,13 @@ const Notifications = () => {
                       item.unread ? "bg-[#f8fcfd]" : ""
                     }`}
                   >
-
-                    <div className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${item.color}`}>
+                    <div
+                      className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${item.color}`}
+                    >
                       <Icon size={19} />
                     </div>
 
                     <div className="flex-1 min-w-0">
-
                       <div className="flex flex-wrap items-center gap-2">
                         <h4 className="text-xs font-semibold text-[#17384f]">
                           {item.title}
@@ -372,11 +394,9 @@ const Notifications = () => {
                           {item.category}
                         </span>
                       </div>
-
                     </div>
 
                     <div className="flex flex-col items-end justify-between gap-3">
-
                       <button
                         onClick={() => setSelected(item)}
                         className="text-slate-400 hover:text-[#2586a3]"
@@ -403,7 +423,6 @@ const Notifications = () => {
                           <Trash2 size={14} />
                         </button>
                       </div>
-
                     </div>
                   </div>
                 );
@@ -411,28 +430,21 @@ const Notifications = () => {
             ) : (
               <div className="py-16 text-center">
                 <Bell size={30} className="mx-auto text-slate-300 mb-3" />
-                <p className="text-sm text-slate-500">
-                  No notifications found
-                </p>
+                <p className="text-sm text-slate-500">No notifications found</p>
               </div>
             )}
-
           </div>
 
           <div className="px-5 py-3 border-t border-slate-100 text-[10px] text-slate-400">
             Showing {filtered.length} of {notifications.length} notifications
           </div>
-
         </section>
-
       </div>
 
       {/* Details Modal */}
       {selected && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-
           <div className="bg-white rounded-xl w-full max-w-md p-6 shadow-xl">
-
             <div className="flex justify-between items-center mb-5">
               <h3 className="font-semibold text-[#17384f]">
                 Notification details
@@ -458,15 +470,17 @@ const Notifications = () => {
             </div>
 
             <div className="flex justify-end gap-2 mt-6">
-              <button
-                onClick={() => {
-                  markRead(selected.id);
-                  setSelected(null);
-                }}
-                className="px-4 py-2 rounded-lg bg-[#17384f] text-white text-xs"
-              >
-                Mark as read
-              </button>
+              {selected.unread && (
+                <button
+                  onClick={() => {
+                    markRead(selected.id);
+                    setSelected(null);
+                  }}
+                  className="px-4 py-2 rounded-lg bg-[#17384f] text-white text-xs"
+                >
+                  Mark as read
+                </button>
+              )}
               <button
                 onClick={() => setSelected(null)}
                 className="px-4 py-2 rounded-lg border text-xs"
@@ -474,11 +488,9 @@ const Notifications = () => {
                 Close
               </button>
             </div>
-
           </div>
         </div>
       )}
-
     </div>
   );
 };

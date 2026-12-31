@@ -1,6 +1,4 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -13,75 +11,69 @@ import {
   Pencil,
   Trash2,
   X,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 
-// ================= SAMPLE ADMISSION DATA =================
-
-const initialAdmissions = [
-  {
-    id: 1,
-    name: "Aarav Sharma",
-    branch: "Thane",
-    course: "Full Stack Development",
-    source: "Walk-in",
-    date: "16 Dec 2026",
-    status: "In Review",
-  },
-  {
-    id: 2,
-    name: "Ishita Patel",
-    branch: "Andheri",
-    course: "Cyber Security",
-    source: "Website",
-    date: "14 Dec 2026",
-    status: "Confirmed",
-  },
-  {
-    id: 3,
-    name: "Rohan Mehta",
-    branch: "Borivali",
-    course: "Cloud Computing",
-    source: "Walk-in",
-    date: "12 Dec 2026",
-    status: "Confirmed",
-  },
-  {
-    id: 4,
-    name: "Ananya Desai",
-    branch: "Dadar",
-    course: "Data Science",
-    source: "Website",
-    date: "10 Dec 2026",
-    status: "Confirmed",
-  },
-  {
-    id: 5,
-    name: "Vedant Joshi",
-    branch: "Navi Mumbai",
-    course: "Digital Marketing",
-    source: "Walk-in",
-    date: "08 Dec 2026",
-    status: "Confirmed",
-  },
-  {
-    id: 6,
-    name: "Meera Nair",
-    branch: "Panvel",
-    course: "Graphic Design",
-    source: "Website",
-    date: "06 Dec 2026",
-    status: "In Review",
-  },
-];
+import admissionService from "../../../Services/admissionService";
+import branchService from "../../../Services/branchService";
 
 const emptyForm = {
   name: "",
-  branch: "Thane",
-  course: "",
+  email: "",
+  phone: "",
+  branch_id: "",
+  course_code: "",
   source: "Website",
   date: "",
   status: "In Review",
+  notes: "",
 };
+
+const inputClass =
+  "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#27899F] focus:ring-2 focus:ring-[#27899F]/10";
+
+function getErrorMessage(error) {
+  const data = error?.response?.data || error?.data;
+  if (typeof data === "string") return data;
+  if (data && typeof data === "object") {
+    return Object.entries(data)
+      .map(([field, msgs]) => {
+        const text = Array.isArray(msgs) ? msgs.join(", ") : String(msgs);
+        return `${field}: ${text}`;
+      })
+      .join("\n");
+  }
+  return error?.message || "Something went wrong.";
+}
+
+function unwrapList(res) {
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res?.results)) return res.results;
+  if (Array.isArray(res?.data)) return res.data;
+  return [];
+}
+
+function formatDisplayDate(value) {
+  if (!value) return "Not set";
+  const parsed = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value
+  );
+  if (Number.isNaN(parsed.getTime())) return String(value);
+  return parsed.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function toInputDate(value) {
+  if (!value) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toISOString().slice(0, 10);
+}
 
 // ================= ADMISSION MODAL =================
 
@@ -89,30 +81,62 @@ function AdmissionModal({
   show,
   onClose,
   onSave,
+  saving,
   editingAdmission,
+  courses,
+  branches,
+  metaLoading,
 }) {
   const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
+    if (!show) return;
+
     if (editingAdmission) {
+      const matchedBranch = branches.find(
+        (b) =>
+          String(b.id) ===
+            String(editingAdmission.branch?.id ?? editingAdmission.branch ?? "") ||
+          b.name === editingAdmission.branch_name
+      );
+
+      const matchedCourse = courses.find(
+        (c) =>
+          (c.code || c.course_code || "").toUpperCase() ===
+            String(editingAdmission.course_code || "").toUpperCase() ||
+          String(c.id) === String(editingAdmission.course ?? "")
+      );
+
       setForm({
-        ...editingAdmission,
-        date: "",
+        name: editingAdmission.name || editingAdmission.applicant_name || "",
+        email: editingAdmission.email || "",
+        phone: editingAdmission.phone || "",
+        branch_id: matchedBranch ? String(matchedBranch.id) : "",
+        course_code:
+          matchedCourse?.code ||
+          matchedCourse?.course_code ||
+          editingAdmission.course_code ||
+          "",
+        source: editingAdmission.source || "Website",
+        date: toInputDate(
+          editingAdmission.admission_date || editingAdmission.date
+        ),
+        status: editingAdmission.status || "In Review",
+        notes: editingAdmission.notes || "",
       });
     } else {
-      setForm(emptyForm);
+      setForm({
+        ...emptyForm,
+        branch_id: branches[0] ? String(branches[0].id) : "",
+      });
     }
-  }, [editingAdmission, show]);
+  }, [editingAdmission, show, courses, branches]);
 
   if (!show) return null;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-
-    setForm((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setForm((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = (e) => {
@@ -120,28 +144,26 @@ function AdmissionModal({
     onSave(form);
   };
 
-  const inputClass =
-    "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#27899F] focus:ring-2 focus:ring-[#27899F]/10";
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white shadow-xl">
-
-        {/* MODAL HEADER */}
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white p-5">
           <div>
             <h2 className="text-lg font-bold text-[#203D4C]">
-              {editingAdmission
-                ? "Edit Admission"
-                : "Add New Admission"}
+              {editingAdmission ? "Edit Admission" : "Add New Admission"}
             </h2>
-
             <p className="mt-1 text-xs text-slate-500">
               Enter applicant and admission information.
             </p>
           </div>
-
           <button
+            type="button"
             onClick={onClose}
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
           >
@@ -149,7 +171,6 @@ function AdmissionModal({
           </button>
         </div>
 
-        {/* FORM */}
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
           <div>
             <label className="text-xs font-semibold text-slate-700">
@@ -168,24 +189,50 @@ function AdmissionModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="text-xs font-semibold text-slate-700">
+                Email
+              </label>
+              <input
+                type="email"
+                name="email"
+                value={form.email}
+                onChange={handleChange}
+                placeholder="applicant@example.com"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">
+                Phone
+              </label>
+              <input
+                type="tel"
+                name="phone"
+                value={form.phone}
+                onChange={handleChange}
+                placeholder="Enter phone number"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">
                 Branch *
               </label>
               <select
-                name="branch"
-                value={form.branch}
+                name="branch_id"
+                value={form.branch_id}
                 onChange={handleChange}
                 className={inputClass}
+                disabled={metaLoading}
+                required
               >
-                {[
-                  "Thane",
-                  "Andheri",
-                  "Borivali",
-                  "Dadar",
-                  "Navi Mumbai",
-                  "Panvel",
-                ].map((branch) => (
-                  <option key={branch} value={branch}>
-                    {branch}
+                <option value="">
+                  {metaLoading ? "Loading branches..." : "Select Branch"}
+                </option>
+                {branches.map((branch) => (
+                  <option key={branch.id} value={String(branch.id)}>
+                    {branch.name}
                   </option>
                 ))}
               </select>
@@ -196,26 +243,24 @@ function AdmissionModal({
                 Course *
               </label>
               <select
-                name="course"
-                value={form.course}
+                name="course_code"
+                value={form.course_code}
                 onChange={handleChange}
                 className={inputClass}
+                disabled={metaLoading}
                 required
               >
-                <option value="">Select Course</option>
-                {[
-                  "Full Stack Development",
-                  "Cyber Security",
-                  "Cloud Computing",
-                  "Data Science",
-                  "Digital Marketing",
-                  "Graphic Design",
-                  "Python Programming",
-                ].map((course) => (
-                  <option key={course} value={course}>
-                    {course}
-                  </option>
-                ))}
+                <option value="">
+                  {metaLoading ? "Loading courses..." : "Select Course"}
+                </option>
+                {courses.map((course) => {
+                  const code = course.code || course.course_code || "";
+                  return (
+                    <option key={course.id} value={code}>
+                      {course.name} {code ? `(${code})` : ""}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -266,11 +311,25 @@ function AdmissionModal({
             </div>
           </div>
 
-          {/* FOOTER BUTTONS */}
+          <div>
+            <label className="text-xs font-semibold text-slate-700">
+              Notes
+            </label>
+            <textarea
+              name="notes"
+              rows={2}
+              value={form.notes}
+              onChange={handleChange}
+              placeholder="Optional remarks..."
+              className={inputClass}
+            />
+          </div>
+
           <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
             >
               Cancel
@@ -278,11 +337,11 @@ function AdmissionModal({
 
             <button
               type="submit"
-              className="rounded-lg bg-[#217C91] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A]"
+              disabled={saving || metaLoading}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#217C91] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A] disabled:opacity-50"
             >
-              {editingAdmission
-                ? "Save Changes"
-                : "Add Admission"}
+              {saving && <Loader2 size={14} className="animate-spin" />}
+              {editingAdmission ? "Save Changes" : "Add Admission"}
             </button>
           </div>
         </form>
@@ -315,7 +374,15 @@ function StatusBadge({ status }) {
 // ================= MAIN ADMISSIONS COMPONENT =================
 
 function Admissions() {
-  const [admissions, setAdmissions] = useState(initialAdmissions);
+  const [admissions, setAdmissions] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [branches, setBranches] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [metaLoading, setMetaLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
 
@@ -327,36 +394,76 @@ function Admissions() {
   const [viewAdmission, setViewAdmission] = useState(null);
   const [activeMenu, setActiveMenu] = useState(null);
 
-  // ================= SEARCH AND FILTER =================
+  const loadAll = async () => {
+    setError("");
+    setLoading(true);
+    setMetaLoading(true);
+    try {
+      const [admissionsRes, coursesRes, branchesRes] = await Promise.all([
+        admissionService.getAdmissions(),
+        admissionService.getCourses(),
+        branchService.getBranches().catch(() => admissionService.getBranches()),
+      ]);
+      setAdmissions(unwrapList(admissionsRes));
+      setCourses(unwrapList(coursesRes));
+      setBranches(unwrapList(branchesRes));
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+      setMetaLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  const getBranchLabel = (item) =>
+    item.branch_name ||
+    item.branch?.name ||
+    branches.find((b) => String(b.id) === String(item.branch))?.name ||
+    "—";
+
+  const getCourseLabel = (item) =>
+    item.course_name ||
+    courses.find(
+      (c) =>
+        (c.code || c.course_code || "").toUpperCase() ===
+        String(item.course_code || "").toUpperCase()
+    )?.name ||
+    item.course_code ||
+    "—";
 
   const filteredAdmissions = useMemo(() => {
+    const query = search.trim().toLowerCase();
     return admissions.filter((admission) => {
-      const query = search.toLowerCase();
+      const name = (admission.name || admission.applicant_name || "").toLowerCase();
+      const branch = getBranchLabel(admission).toLowerCase();
+      const course = getCourseLabel(admission).toLowerCase();
+      const code = String(admission.course_code || "").toLowerCase();
+      const source = String(admission.source || "").toLowerCase();
 
       const matchesSearch =
-        admission.name.toLowerCase().includes(query) ||
-        admission.branch.toLowerCase().includes(query) ||
-        admission.course.toLowerCase().includes(query) ||
-        admission.source.toLowerCase().includes(query);
+        !query ||
+        name.includes(query) ||
+        branch.includes(query) ||
+        course.includes(query) ||
+        code.includes(query) ||
+        source.includes(query);
 
       const matchesStatus =
-        statusFilter === "All" ||
-        admission.status === statusFilter;
+        statusFilter === "All" || admission.status === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
-  }, [admissions, search, statusFilter]);
+  }, [admissions, search, statusFilter, courses, branches]);
 
-  const totalPages = Math.ceil(
-    filteredAdmissions.length / itemsPerPage
-  );
-
+  const totalPages = Math.ceil(filteredAdmissions.length / itemsPerPage);
   const paginatedAdmissions = filteredAdmissions.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
-
-  // ================= MODAL HANDLERS =================
 
   const openAddModal = () => {
     setEditingAdmission(null);
@@ -376,114 +483,108 @@ function Admissions() {
     setEditingAdmission(null);
   };
 
-  // ================= ADD / UPDATE =================
+  const handleSaveAdmission = async (form) => {
+    setSaving(true);
+    setError("");
+    try {
+      const payload = {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        branch: Number(form.branch_id),
+        course_code: form.course_code.trim().toUpperCase(),
+        source: form.source,
+        status: form.status,
+        notes: form.notes.trim(),
+      };
+      if (form.date) {
+        payload.admission_date = form.date;
+      }
 
-  const handleSaveAdmission = (form) => {
-    let formattedDate = form.date
-      ? new Date(`${form.date}T00:00:00`).toLocaleDateString(
-          "en-GB",
-          {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }
-        )
-      : form.date || "Not set";
+      if (editingAdmission) {
+        await admissionService.updateAdmission(editingAdmission.id, payload);
+      } else {
+        await admissionService.createAdmission(payload);
+      }
 
-    if (editingAdmission) {
+      const fresh = await admissionService.getAdmissions();
+      setAdmissions(unwrapList(fresh));
+      setCurrentPage(1);
+      closeModal();
+    } catch (err) {
+      alert(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQuickStatus = async (admission, status) => {
+    try {
+      await admissionService.updateStatus(admission.id, status);
       setAdmissions((prev) =>
-        prev.map((admission) =>
-          admission.id === editingAdmission.id
-            ? {
-                ...admission,
-                ...form,
-                date: form.date
-                  ? formattedDate
-                  : editingAdmission.date,
-              }
-            : admission
+        prev.map((item) =>
+          item.id === admission.id ? { ...item, status } : item
         )
       );
-    } else {
-      const newAdmission = {
-        ...form,
-        id: Date.now(),
-        date: formattedDate,
-      };
-
-      setAdmissions((prev) => [newAdmission, ...prev]);
-      setCurrentPage(1);
+      setActiveMenu(null);
+    } catch (err) {
+      alert(getErrorMessage(err));
     }
-
-    closeModal();
   };
 
-  // ================= DELETE =================
-
-  const handleDelete = (id) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this admission?"
-    );
-
-    if (!confirmed) return;
-
-    setAdmissions((prev) =>
-      prev.filter((admission) => admission.id !== id)
-    );
-
-    setActiveMenu(null);
-    setViewAdmission(null);
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this admission?")) {
+      return;
+    }
+    try {
+      await admissionService.deleteAdmission(id);
+      setAdmissions((prev) => prev.filter((item) => item.id !== id));
+      setActiveMenu(null);
+      setViewAdmission(null);
+    } catch (err) {
+      alert(getErrorMessage(err));
+    }
   };
-
-  // ================= CSV EXPORT =================
 
   const handleExport = () => {
     const headers = [
       "Applicant",
       "Branch",
       "Course",
+      "Course Code",
       "Source",
       "Admission Date",
       "Status",
     ];
-
     const rows = filteredAdmissions.map((admission) => [
-      admission.name,
-      admission.branch,
-      admission.course,
-      admission.source,
-      admission.date,
-      admission.status,
+      admission.name || admission.applicant_name || "",
+      getBranchLabel(admission),
+      getCourseLabel(admission),
+      admission.course_code || "",
+      admission.source || "",
+      formatDisplayDate(admission.admission_date || admission.date),
+      admission.status || "",
     ]);
 
     const csv = [headers, ...rows]
       .map((row) =>
         row
-          .map((value) =>
-            `"${String(value ?? "").replace(/"/g, '""')}"`
-          )
+          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
           .join(",")
       )
       .join("\n");
 
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-
     link.href = url;
     link.download = "nettech-admissions.csv";
     link.click();
-
     URL.revokeObjectURL(url);
   };
 
   const selectClass =
     "h-[38px] appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-8 text-xs font-medium text-slate-700 outline-none focus:border-[#27899F]";
-
-  // ================= RENDER =================
 
   return (
     <div
@@ -491,29 +592,24 @@ function Admissions() {
       onClick={() => activeMenu && setActiveMenu(null)}
     >
       <div className="mx-auto max-w-[1600px]">
-
-        {/* BREADCRUMB */}
         <div className="mb-6 flex items-center gap-2 text-xs text-slate-500">
           <span>Workspace</span>
           <span>›</span>
-          <span className="font-semibold text-slate-800">
-            Admissions
-          </span>
+          <span className="font-semibold text-slate-800">Admissions</span>
         </div>
 
-        {/* PAGE HEADER */}
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[#193747]">
               Admissions
             </h1>
-
             <p className="mt-1 text-xs text-slate-500">
               Track applications and confirmed admissions across the institute.
             </p>
           </div>
 
           <button
+            type="button"
             onClick={openAddModal}
             className="flex items-center justify-center gap-2 rounded-lg bg-[#217C91] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#19677A]"
           >
@@ -522,21 +618,28 @@ function Admissions() {
           </button>
         </div>
 
-        {/* ADMISSIONS TABLE */}
+        {error && (
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
+            <span className="whitespace-pre-wrap">{error}</span>
+            <button
+              type="button"
+              onClick={loadAll}
+              className="inline-flex items-center gap-1.5 font-semibold"
+            >
+              <RefreshCw size={14} />
+              Retry
+            </button>
+          </div>
+        )}
+
         <div className="overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm">
-
-          {/* TOOLBAR */}
           <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-3 sm:flex-row sm:items-center">
-
             <div className="flex flex-col gap-2 sm:flex-row">
-
-              {/* SEARCH */}
               <div className="relative">
                 <Search
                   size={15}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
                 />
-
                 <input
                   type="text"
                   placeholder="Search admissions..."
@@ -549,7 +652,6 @@ function Admissions() {
                 />
               </div>
 
-              {/* STATUS FILTER */}
               <div className="relative">
                 <select
                   value={statusFilter}
@@ -557,14 +659,13 @@ function Admissions() {
                     setStatusFilter(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className={selectClass + " w-full sm:w-[110px]"}
+                  className={`${selectClass} w-full sm:w-[130px]`}
                 >
                   <option value="All">All Statuses</option>
                   <option value="In Review">In Review</option>
                   <option value="Confirmed">Confirmed</option>
                   <option value="Rejected">Rejected</option>
                 </select>
-
                 <ChevronDown
                   size={13}
                   className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
@@ -572,8 +673,8 @@ function Admissions() {
               </div>
             </div>
 
-            {/* EXPORT */}
             <button
+              type="button"
               onClick={handleExport}
               className="flex h-[38px] items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
@@ -582,7 +683,6 @@ function Admissions() {
             </button>
           </div>
 
-          {/* TABLE */}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1000px] border-collapse text-left">
               <thead>
@@ -607,89 +707,16 @@ function Admissions() {
               </thead>
 
               <tbody className="divide-y divide-slate-200">
-                {paginatedAdmissions.map((admission) => (
-                  <tr
-                    key={admission.id}
-                    className="transition hover:bg-[#F8FAFA]"
-                  >
-                    <td className="px-3 py-3.5 text-xs font-semibold text-[#203D4C] sm:px-3.5">
-                      {admission.name}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {admission.branch}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {admission.course}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {admission.source}
-                    </td>
-
-                    <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                      {admission.date}
-                    </td>
-
-                    <td className="px-3 py-3.5">
-                      <StatusBadge status={admission.status} />
-                    </td>
-
-                    {/* ACTIONS */}
-                    <td className="relative px-3 py-3.5 text-center">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveMenu(
-                            activeMenu === admission.id
-                              ? null
-                              : admission.id
-                          );
-                        }}
-                        className="rounded-md p-1 text-slate-600 hover:bg-slate-100"
-                      >
-                        <MoreHorizontal size={18} />
-                      </button>
-
-                      {activeMenu === admission.id && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute right-8 top-10 z-30 w-40 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
-                        >
-                          <button
-                            onClick={() => {
-                              setViewAdmission(admission);
-                              setActiveMenu(null);
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
-                          >
-                            <Eye size={14} />
-                            View Details
-                          </button>
-
-                          <button
-                            onClick={() => openEditModal(admission)}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
-                          >
-                            <Pencil size={14} />
-                            Edit Admission
-                          </button>
-
-                          <button
-                            onClick={() => handleDelete(admission.id)}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 size={14} />
-                            Delete Admission
-                          </button>
-                        </div>
-                      )}
+                {loading ? (
+                  <tr>
+                    <td colSpan="7" className="px-4 py-12 text-center">
+                      <div className="inline-flex items-center gap-2 text-xs text-slate-500">
+                        <Loader2 size={16} className="animate-spin" />
+                        Loading admissions...
+                      </div>
                     </td>
                   </tr>
-                ))}
-
-                {paginatedAdmissions.length === 0 && (
+                ) : paginatedAdmissions.length === 0 ? (
                   <tr>
                     <td
                       colSpan="7"
@@ -698,12 +725,107 @@ function Admissions() {
                       No admissions found. Try changing your search or filter.
                     </td>
                   </tr>
+                ) : (
+                  paginatedAdmissions.map((admission) => (
+                    <tr
+                      key={admission.id}
+                      className="transition hover:bg-[#F8FAFA]"
+                    >
+                      <td className="px-3 py-3.5 text-xs font-semibold text-[#203D4C] sm:px-3.5">
+                        {admission.name || admission.applicant_name}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {getBranchLabel(admission)}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        <div>{getCourseLabel(admission)}</div>
+                        {admission.course_code && (
+                          <div className="text-[10px] text-slate-400">
+                            {admission.course_code}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {admission.source}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                        {formatDisplayDate(
+                          admission.admission_date || admission.date
+                        )}
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <StatusBadge status={admission.status} />
+                      </td>
+                      <td className="relative px-3 py-3.5 text-center">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveMenu(
+                              activeMenu === admission.id ? null : admission.id
+                            );
+                          }}
+                          className="rounded-md p-1 text-slate-600 hover:bg-slate-100"
+                        >
+                          <MoreHorizontal size={18} />
+                        </button>
+
+                        {activeMenu === admission.id && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute right-8 top-10 z-30 w-44 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setViewAdmission(admission);
+                                setActiveMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50"
+                            >
+                              <Eye size={14} />
+                              View Details
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(admission)}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50"
+                            >
+                              <Pencil size={14} />
+                              Edit Admission
+                            </button>
+
+                            {admission.status !== "Confirmed" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleQuickStatus(admission, "Confirmed")
+                                }
+                                className="flex w-full items-center gap-2 px-3 py-2 text-xs text-emerald-700 hover:bg-emerald-50"
+                              >
+                                Confirm Admission
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(admission.id)}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 size={14} />
+                              Delete Admission
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>
           </div>
 
-          {/* PAGINATION */}
           <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-3 py-3 sm:flex-row sm:items-center sm:px-4">
             <p className="text-xs text-slate-500">
               Showing{" "}
@@ -711,19 +833,15 @@ function Admissions() {
                 ? 0
                 : (currentPage - 1) * itemsPerPage + 1}
               –
-              {Math.min(
-                currentPage * itemsPerPage,
-                filteredAdmissions.length
-              )}{" "}
+              {Math.min(currentPage * itemsPerPage, filteredAdmissions.length)}{" "}
               of {filteredAdmissions.length}
             </p>
 
             <div className="flex items-center justify-end gap-2">
               <button
+                type="button"
                 disabled={currentPage === 1}
-                onClick={() =>
-                  setCurrentPage((prev) => Math.max(1, prev - 1))
-                }
+                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft size={15} />
@@ -734,13 +852,10 @@ function Admissions() {
               </span>
 
               <button
-                disabled={
-                  currentPage >= totalPages || totalPages === 0
-                }
+                type="button"
+                disabled={currentPage >= totalPages || totalPages === 0}
                 onClick={() =>
-                  setCurrentPage((prev) =>
-                    Math.min(totalPages, prev + 1)
-                  )
+                  setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                 }
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -749,25 +864,28 @@ function Admissions() {
             </div>
           </div>
         </div>
-
-        {/* FOOTER */}
-        <p className="mt-5 text-xs text-slate-500">
-          Nettech India Institute · Sample data · Changes last for this session only
-        </p>
       </div>
 
-      {/* ADD / EDIT MODAL */}
       <AdmissionModal
         show={showModal}
         onClose={closeModal}
         onSave={handleSaveAdmission}
+        saving={saving}
         editingAdmission={editingAdmission}
+        courses={courses}
+        branches={branches}
+        metaLoading={metaLoading}
       />
 
-      {/* VIEW ADMISSION MODAL */}
       {viewAdmission && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+          onClick={() => setViewAdmission(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div>
                 <h2 className="text-lg font-bold text-[#203D4C]">
@@ -777,8 +895,8 @@ function Admissions() {
                   Applicant information
                 </p>
               </div>
-
               <button
+                type="button"
                 onClick={() => setViewAdmission(null)}
                 className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
               >
@@ -788,11 +906,22 @@ function Admissions() {
 
             <div className="space-y-4 p-5">
               {[
-                ["Applicant", viewAdmission.name],
-                ["Branch", viewAdmission.branch],
-                ["Course", viewAdmission.course],
+                [
+                  "Applicant",
+                  viewAdmission.name || viewAdmission.applicant_name,
+                ],
+                ["Email", viewAdmission.email || "—"],
+                ["Phone", viewAdmission.phone || "—"],
+                ["Branch", getBranchLabel(viewAdmission)],
+                ["Course", getCourseLabel(viewAdmission)],
+                ["Course Code", viewAdmission.course_code || "—"],
                 ["Source", viewAdmission.source],
-                ["Admission Date", viewAdmission.date],
+                [
+                  "Admission Date",
+                  formatDisplayDate(
+                    viewAdmission.admission_date || viewAdmission.date
+                  ),
+                ],
                 ["Status", viewAdmission.status],
               ].map(([label, value]) => (
                 <div
@@ -809,6 +938,7 @@ function Admissions() {
 
             <div className="flex justify-end gap-3 border-t border-slate-100 p-5">
               <button
+                type="button"
                 onClick={() => setViewAdmission(null)}
                 className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
@@ -816,6 +946,7 @@ function Admissions() {
               </button>
 
               <button
+                type="button"
                 onClick={() => openEditModal(viewAdmission)}
                 className="rounded-lg bg-[#217C91] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A]"
               >

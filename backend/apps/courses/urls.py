@@ -1,6 +1,16 @@
-from django.urls import path
-from backend.apps.courses.views import MyCoursesView
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from .views import CourseViewSet
+
+
+class CourseRouter(DefaultRouter):
+    include_root_view = False
+
+
+router = CourseRouter()
+router.register(r"", CourseViewSet, basename="course")
 
 urlpatterns = [
-    path("my-courses/", MyCoursesView.as_view(), name="my-courses"),
+    path("", include(router.urls)),
 ]
