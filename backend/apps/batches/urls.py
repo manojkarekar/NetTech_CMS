@@ -1,27 +1,16 @@
-from django.urls import path
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
 
-from backend.apps.batches.views import (
-    BatchListCreateView,
-    BatchDetailView,
-    BatchEnrollStudentsView,
-)
+from .views import BatchViewSet
+
+
+class BatchRouter(DefaultRouter):
+    include_root_view = False
+
+
+router = BatchRouter()
+router.register(r"", BatchViewSet, basename="batch")
 
 urlpatterns = [
-    path(
-        "",
-        BatchListCreateView.as_view(),
-        name="batch-list-create",
-    ),
-
-    path(
-        "<int:pk>/",
-        BatchDetailView.as_view(),
-        name="batch-detail",
-    ),
-
-    path(
-        "<int:pk>/enroll/",
-        BatchEnrollStudentsView.as_view(),
-        name="batch-enroll-students",
-    ),
+    path("", include(router.urls)),
 ]

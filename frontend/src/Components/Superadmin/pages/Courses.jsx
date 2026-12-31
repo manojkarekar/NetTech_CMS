@@ -1,6 +1,4 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-
-import { useMemo, useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -13,24 +11,11 @@ import {
   Pencil,
   Trash2,
   X,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 
-// ================= SAMPLE COURSE DATA =================
-
-const initialCourses = [
-  { id: 1, name: "Full Stack Development", code: "CRS-101", duration: "6 months", category: "Technology", fee: 24000, status: "Active" },
-  { id: 2, name: "Cyber Security", code: "CRS-102", duration: "3 months", category: "Technology", fee: 25250, status: "Active" },
-  { id: 3, name: "Cloud Computing", code: "CRS-103", duration: "6 months", category: "Technology", fee: 26500, status: "Active" },
-  { id: 4, name: "Data Science", code: "CRS-104", duration: "3 months", category: "Technology", fee: 27750, status: "Active" },
-  { id: 5, name: "Digital Marketing", code: "CRS-105", duration: "6 months", category: "Professional", fee: 29000, status: "Active" },
-  { id: 6, name: "Graphic Design", code: "CRS-106", duration: "3 months", category: "Professional", fee: 30250, status: "Active" },
-  { id: 7, name: "Python Programming", code: "CRS-107", duration: "6 months", category: "Professional", fee: 31500, status: "Active" },
-  { id: 8, name: "Java Programming", code: "CRS-108", duration: "3 months", category: "Technology", fee: 32500, status: "Active" },
-  { id: 9, name: "UI/UX Design", code: "CRS-109", duration: "4 months", category: "Professional", fee: 28000, status: "Active" },
-  { id: 10, name: "Web Development", code: "CRS-110", duration: "6 months", category: "Technology", fee: 35000, status: "Active" },
-  { id: 11, name: "Tally with GST", code: "CRS-111", duration: "2 months", category: "Professional", fee: 18000, status: "Inactive" },
-  { id: 12, name: "Advanced Excel", code: "CRS-112", duration: "2 months", category: "Professional", fee: 15000, status: "Active" },
-];
+import { createCourseRequest,deleteCourseRequest,fetchCoursesRequest,updateCourseRequest } from "../../../Services/courseService";
 
 const emptyForm = {
   name: "",
@@ -41,15 +26,35 @@ const emptyForm = {
   status: "Active",
 };
 
+function normalizeCourse(raw) {
+  return {
+    id: raw.id,
+    name: raw.name ?? raw.course_name ?? "",
+    code: raw.code ?? raw.course_code ?? "",
+    duration: raw.duration ?? "",
+    category: raw.category ?? "Technology",
+    fee: Number(raw.fee ?? raw.course_fee ?? 0),
+    status: raw.status ?? (raw.is_active === false ? "Inactive" : "Active"),
+  };
+}
+
 // ================= COURSE MODAL =================
 
-function CourseModal({ show, onClose, onSave, editingCourse }) {
+function CourseModal({ show, onClose, onSave, editingCourse, saving, error }) {
   const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
+    if (!show) return;
     setForm(
       editingCourse
-        ? { ...editingCourse, fee: String(editingCourse.fee) }
+        ? {
+            name: editingCourse.name || "",
+            code: editingCourse.code || "",
+            duration: editingCourse.duration || "",
+            category: editingCourse.category || "Technology",
+            fee: String(editingCourse.fee ?? ""),
+            status: editingCourse.status || "Active",
+          }
         : emptyForm
     );
   }, [editingCourse, show]);
@@ -60,37 +65,55 @@ function CourseModal({ show, onClose, onSave, editingCourse }) {
     "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#27899F] focus:ring-2 focus:ring-[#27899F]/10";
 
   const handleChange = (e) => {
-    setForm((prev) => ({
-      ...prev,
-      [e.target.name]: e.target.value,
-    }));
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSave({ ...form, fee: Number(form.fee) });
+    const payload = {
+      name: form.name.trim(),
+      duration: form.duration,
+      category: form.category,
+      fee: Number(form.fee),
+      status: form.status,
+    };
+    onSave(payload);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
       <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white shadow-xl">
-
         <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white p-5">
           <div>
             <h2 className="text-lg font-bold text-[#203D4C]">
               {editingCourse ? "Edit Course" : "Add New Course"}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Manage institute course information.
+              {editingCourse
+                ? "Update course details. Course code is locked."
+                : "Course code is auto-generated on save (e.g. CRS-101)."}
             </p>
           </div>
 
-          <button onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+          >
             <X size={19} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          {error && (
+            <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700">
+              <AlertCircle size={15} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <div>
             <label className="text-xs font-semibold text-slate-700">
               Course Name *
@@ -108,15 +131,14 @@ function CourseModal({ show, onClose, onSave, editingCourse }) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="text-xs font-semibold text-slate-700">
-                Course Code *
+                Course Code
               </label>
               <input
                 name="code"
-                value={form.code}
-                onChange={handleChange}
-                placeholder="e.g. CRS-113"
-                className={inputClass}
-                required
+                value={editingCourse ? form.code : "Auto-generated"}
+                readOnly
+                disabled
+                className={`${inputClass} cursor-not-allowed bg-slate-50 text-slate-500`}
               />
             </div>
 
@@ -132,8 +154,18 @@ function CourseModal({ show, onClose, onSave, editingCourse }) {
                 required
               >
                 <option value="">Select Duration</option>
-                {["1 month", "2 months", "3 months", "4 months", "6 months", "9 months", "12 months"].map((duration) => (
-                  <option key={duration}>{duration}</option>
+                {[
+                  "1 month",
+                  "2 months",
+                  "3 months",
+                  "4 months",
+                  "6 months",
+                  "9 months",
+                  "12 months",
+                ].map((duration) => (
+                  <option key={duration} value={duration}>
+                    {duration}
+                  </option>
                 ))}
               </select>
             </div>
@@ -166,6 +198,7 @@ function CourseModal({ show, onClose, onSave, editingCourse }) {
                 onChange={handleChange}
                 placeholder="Enter course fee"
                 min="0"
+                step="0.01"
                 className={inputClass}
                 required
               />
@@ -191,15 +224,18 @@ function CourseModal({ show, onClose, onSave, editingCourse }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              disabled={saving}
+              className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
             >
               Cancel
             </button>
 
             <button
               type="submit"
-              className="rounded-lg bg-[#217C91] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A]"
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#217C91] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A] disabled:opacity-60"
             >
+              {saving && <Loader2 size={14} className="animate-spin" />}
               {editingCourse ? "Save Changes" : "Add Course"}
             </button>
           </div>
@@ -218,7 +254,11 @@ function StatusBadge({ status }) {
   };
 
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold ${styles[status]}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold ${
+        styles[status] || styles.Inactive
+      }`}
+    >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {status}
     </span>
@@ -228,7 +268,12 @@ function StatusBadge({ status }) {
 // ================= MAIN COURSES COMPONENT =================
 
 function Courses() {
-  const [courses, setCourses] = useState(initialCourses);
+  const [courses, setCourses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState("");
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
@@ -240,13 +285,29 @@ function Courses() {
 
   const itemsPerPage = 7;
 
-  // SEARCH AND FILTER
+  const loadCourses = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await fetchCoursesRequest();
+      const items = Array.isArray(data) ? data : data?.results || [];
+      setCourses(items.map(normalizeCourse));
+    } catch (err) {
+      setError(err?.message || "Failed to load courses.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCourses();
+  }, [loadCourses]);
 
   const filteredCourses = useMemo(() => {
+    const query = search.trim().toLowerCase();
     return courses.filter((course) => {
-      const query = search.toLowerCase();
-
       const matchesSearch =
+        !query ||
         course.name.toLowerCase().includes(query) ||
         course.code.toLowerCase().includes(query) ||
         course.category.toLowerCase().includes(query);
@@ -260,68 +321,83 @@ function Courses() {
 
   const totalPages = Math.ceil(filteredCourses.length / itemsPerPage);
 
-  const paginatedCourses = filteredCourses.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+  const paginatedCourses = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredCourses.slice(start, start + itemsPerPage);
+  }, [filteredCourses, currentPage]);
 
-  // ADD COURSE
+  useEffect(() => {
+    if (totalPages > 0 && currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [totalPages, currentPage]);
 
   const openAddModal = () => {
     setEditingCourse(null);
+    setModalError("");
     setShowModal(true);
     setActiveMenu(null);
   };
 
-  // EDIT COURSE
-
   const openEditModal = (course) => {
     setEditingCourse(course);
+    setModalError("");
     setShowModal(true);
     setActiveMenu(null);
     setViewCourse(null);
   };
 
   const closeModal = () => {
+    if (saving) return;
     setShowModal(false);
     setEditingCourse(null);
+    setModalError("");
   };
 
-  // SAVE COURSE
-
-  const handleSaveCourse = (form) => {
-    if (editingCourse) {
-      setCourses((prev) =>
-        prev.map((course) =>
-          course.id === editingCourse.id
-            ? { ...course, ...form }
-            : course
-        )
-      );
-    } else {
-      setCourses((prev) => [
-        ...prev,
-        { ...form, id: Date.now() },
-      ]);
-      setCurrentPage(1);
+  const handleSaveCourse = async (payload) => {
+    setSaving(true);
+    setModalError("");
+    try {
+      if (editingCourse) {
+        const updated = await updateCourseRequest(editingCourse.id, payload);
+        const normalized = normalizeCourse(
+          updated || { ...editingCourse, ...payload }
+        );
+        setCourses((prev) =>
+          prev.map((course) =>
+            course.id === editingCourse.id ? normalized : course
+          )
+        );
+      } else {
+        const created = await createCourseRequest(payload);
+        const normalized = normalizeCourse(created);
+        setCourses((prev) => [normalized, ...prev]);
+        setCurrentPage(1);
+      }
+      setShowModal(false);
+      setEditingCourse(null);
+    } catch (err) {
+      setModalError(err?.message || "Failed to save course.");
+    } finally {
+      setSaving(false);
     }
-
-    closeModal();
   };
 
-  // DELETE COURSE
-
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (!window.confirm("Are you sure you want to delete this course?")) {
       return;
     }
 
-    setCourses((prev) => prev.filter((course) => course.id !== id));
-    setActiveMenu(null);
-    setViewCourse(null);
+    setError("");
+    try {
+      await deleteCourseRequest(id);
+      setCourses((prev) => prev.filter((course) => course.id !== id));
+      setActiveMenu(null);
+      setViewCourse(null);
+    } catch (err) {
+      setError(err?.message || "Failed to delete course.");
+    }
   };
-
-  // CSV EXPORT
 
   const handleExport = () => {
     const headers = [
@@ -344,23 +420,18 @@ function Courses() {
 
     const csv = [headers, ...rows]
       .map((row) =>
-        row.map((value) =>
-          `"${String(value ?? "").replace(/"/g, '""')}"`
-        ).join(",")
+        row
+          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
+          .join(",")
       )
       .join("\n");
 
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-
     link.href = url;
     link.download = "nettech-courses.csv";
     link.click();
-
     URL.revokeObjectURL(url);
   };
 
@@ -373,9 +444,7 @@ function Courses() {
       onClick={() => activeMenu && setActiveMenu(null)}
     >
       <div className="mx-auto max-w-[1600px]">
-
         {/* BREADCRUMB */}
-
         <div className="mb-6 flex items-center gap-2 text-xs text-slate-500">
           <span>Workspace</span>
           <span>›</span>
@@ -383,7 +452,6 @@ function Courses() {
         </div>
 
         {/* PAGE HEADER */}
-
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[#193747]">
@@ -395,6 +463,7 @@ function Courses() {
           </div>
 
           <button
+            type="button"
             onClick={openAddModal}
             className="flex items-center justify-center gap-2 rounded-lg bg-[#217C91] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#19677A]"
           >
@@ -403,23 +472,33 @@ function Courses() {
           </button>
         </div>
 
+        {/* ERROR BANNER */}
+        {error && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+            <div className="flex items-center gap-2">
+              <AlertCircle size={16} className="shrink-0" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={loadCourses}
+              className="font-semibold underline hover:text-red-900"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* COURSE TABLE */}
-
         <div className="overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm">
-
           {/* TOOLBAR */}
-
           <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-3 sm:flex-row sm:items-center">
             <div className="flex flex-col gap-2 sm:flex-row">
-
-              {/* SEARCH */}
-
               <div className="relative">
                 <Search
                   size={15}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
                 />
-
                 <input
                   type="text"
                   placeholder="Search courses..."
@@ -432,8 +511,6 @@ function Courses() {
                 />
               </div>
 
-              {/* STATUS FILTER */}
-
               <div className="relative">
                 <select
                   value={statusFilter}
@@ -441,13 +518,12 @@ function Courses() {
                     setStatusFilter(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className={`${selectClass} w-full sm:w-[110px]`}
+                  className={`${selectClass} w-full sm:w-[120px]`}
                 >
                   <option value="All">All Statuses</option>
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
                 </select>
-
                 <ChevronDown
                   size={13}
                   className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
@@ -455,11 +531,11 @@ function Courses() {
               </div>
             </div>
 
-            {/* EXPORT */}
-
             <button
+              type="button"
               onClick={handleExport}
-              className="flex h-[38px] items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              disabled={filteredCourses.length === 0}
+              className="flex h-[38px] items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
             >
               <Download size={15} />
               Export
@@ -467,7 +543,6 @@ function Courses() {
           </div>
 
           {/* TABLE */}
-
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] border-collapse text-left">
               <thead>
@@ -492,88 +567,101 @@ function Courses() {
               </thead>
 
               <tbody className="divide-y divide-slate-200">
-                {paginatedCourses.map((course) => (
-                  <tr
-                    key={course.id}
-                    className="transition hover:bg-[#F8FAFA]"
-                  >
-                    <td className="px-3 py-3.5 text-xs font-semibold text-[#203D4C]">
-                      {course.name}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {course.code}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {course.duration}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {course.category}
-                    </td>
-
-                    <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                      ₹{Number(course.fee).toLocaleString("en-IN")}
-                    </td>
-
-                    <td className="px-3 py-3.5">
-                      <StatusBadge status={course.status} />
-                    </td>
-
-                    {/* ACTIONS */}
-
-                    <td className="relative px-3 py-3.5 text-center">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveMenu(
-                            activeMenu === course.id ? null : course.id
-                          );
-                        }}
-                        className="rounded-md p-1 text-slate-600 hover:bg-slate-100"
-                      >
-                        <MoreHorizontal size={18} />
-                      </button>
-
-                      {activeMenu === course.id && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute right-8 top-10 z-30 w-40 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
-                        >
-                          <button
-                            onClick={() => {
-                              setViewCourse(course);
-                              setActiveMenu(null);
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
-                          >
-                            <Eye size={14} />
-                            View Details
-                          </button>
-
-                          <button
-                            onClick={() => openEditModal(course)}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
-                          >
-                            <Pencil size={14} />
-                            Edit Course
-                          </button>
-
-                          <button
-                            onClick={() => handleDelete(course.id)}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 size={14} />
-                            Delete Course
-                          </button>
-                        </div>
-                      )}
+                {loading ? (
+                  <tr>
+                    <td
+                      colSpan="7"
+                      className="px-4 py-12 text-center text-sm text-slate-500"
+                    >
+                      <div className="inline-flex items-center gap-2">
+                        <Loader2
+                          size={16}
+                          className="animate-spin text-[#217C91]"
+                        />
+                        Loading courses...
+                      </div>
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  paginatedCourses.map((course) => (
+                    <tr
+                      key={course.id}
+                      className="transition hover:bg-[#F8FAFA]"
+                    >
+                      <td className="px-3 py-3.5 text-xs font-semibold text-[#203D4C]">
+                        {course.name}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {course.code}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {course.duration}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {course.category}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                        ₹{Number(course.fee).toLocaleString("en-IN")}
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <StatusBadge status={course.status} />
+                      </td>
+                      <td className="relative px-3 py-3.5 text-center">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveMenu(
+                              activeMenu === course.id ? null : course.id
+                            );
+                          }}
+                          className="rounded-md p-1 text-slate-600 hover:bg-slate-100"
+                        >
+                          <MoreHorizontal size={18} />
+                        </button>
 
-                {paginatedCourses.length === 0 && (
+                        {activeMenu === course.id && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute right-8 top-10 z-30 w-40 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setViewCourse(course);
+                                setActiveMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
+                            >
+                              <Eye size={14} />
+                              View Details
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(course)}
+                              className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
+                            >
+                              <Pencil size={14} />
+                              Edit Course
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(course.id)}
+                              className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 size={14} />
+                              Delete Course
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+
+                {!loading && paginatedCourses.length === 0 && (
                   <tr>
                     <td
                       colSpan="7"
@@ -588,7 +676,6 @@ function Courses() {
           </div>
 
           {/* PAGINATION */}
-
           <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-3 py-3 sm:flex-row sm:items-center sm:px-4">
             <p className="text-xs text-slate-500">
               Showing{" "}
@@ -605,6 +692,7 @@ function Courses() {
 
             <div className="flex items-center justify-end gap-2">
               <button
+                type="button"
                 disabled={currentPage === 1}
                 onClick={() =>
                   setCurrentPage((prev) => Math.max(1, prev - 1))
@@ -619,11 +707,10 @@ function Courses() {
               </span>
 
               <button
+                type="button"
                 disabled={currentPage >= totalPages || totalPages === 0}
                 onClick={() =>
-                  setCurrentPage((prev) =>
-                    Math.min(totalPages, prev + 1)
-                  )
+                  setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                 }
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -634,23 +721,22 @@ function Courses() {
         </div>
 
         {/* FOOTER */}
-
         <p className="mt-5 text-xs text-slate-500">
-          Nettech India Institute · Sample data · Changes last for this session only
+          Nettech India Institute · Live catalog data
         </p>
       </div>
 
       {/* ADD / EDIT MODAL */}
-
       <CourseModal
         show={showModal}
         onClose={closeModal}
         onSave={handleSaveCourse}
         editingCourse={editingCourse}
+        saving={saving}
+        error={modalError}
       />
 
       {/* VIEW COURSE MODAL */}
-
       {viewCourse && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
           <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
@@ -665,6 +751,7 @@ function Courses() {
               </div>
 
               <button
+                type="button"
                 onClick={() => setViewCourse(null)}
                 className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
               >
@@ -678,7 +765,10 @@ function Courses() {
                 ["Course Code", viewCourse.code],
                 ["Duration", viewCourse.duration],
                 ["Category", viewCourse.category],
-                ["Course Fee", `₹${Number(viewCourse.fee).toLocaleString("en-IN")}`],
+                [
+                  "Course Fee",
+                  `₹${Number(viewCourse.fee).toLocaleString("en-IN")}`,
+                ],
                 ["Status", viewCourse.status],
               ].map(([label, value]) => (
                 <div
@@ -695,6 +785,7 @@ function Courses() {
 
             <div className="flex justify-end gap-3 border-t border-slate-100 p-5">
               <button
+                type="button"
                 onClick={() => setViewCourse(null)}
                 className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
@@ -702,6 +793,7 @@ function Courses() {
               </button>
 
               <button
+                type="button"
                 onClick={() => openEditModal(viewCourse)}
                 className="rounded-lg bg-[#217C91] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#19677A]"
               >

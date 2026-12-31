@@ -519,7 +519,9 @@ const AllRoutes = createBrowserRouter([
 
   {
     path: "/branch-manager",
-    element: <BranchManagerLayout />,
+    element: <ProtectedRoute allowedRoles={["BRANCH_MANAGER"]}>
+      <BranchManagerLayout />
+    </ProtectedRoute>,
     children: [
 
       {

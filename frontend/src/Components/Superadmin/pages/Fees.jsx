@@ -1,5 +1,4 @@
-
-import { useMemo, useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -18,36 +17,9 @@ import {
   Wallet,
   Clock,
   IndianRupee,
+  ShieldAlert,
 } from "lucide-react";
-
-// ================= SAMPLE DATA =================
-
-const initialPayments = [
-  { id: 1, receiptId: "RCP-5020", student: "Aarav Sharma", branch: "Thane", amount: 12000, method: "Bank Transfer", date: "16 Dec 2026", status: "Pending" },
-  { id: 2, receiptId: "RCP-5021", student: "Ishita Patel", branch: "Andheri", amount: 12420, method: "UPI", date: "14 Dec 2026", status: "Paid" },
-  { id: 3, receiptId: "RCP-5022", student: "Rohan Mehta", branch: "Borivali", amount: 12840, method: "Bank Transfer", date: "12 Dec 2026", status: "Paid" },
-  { id: 4, receiptId: "RCP-5023", student: "Ananya Desai", branch: "Dadar", amount: 13260, method: "UPI", date: "10 Dec 2026", status: "Paid" },
-  { id: 5, receiptId: "RCP-5024", student: "Vedant Joshi", branch: "Navi Mumbai", amount: 13680, method: "Bank Transfer", date: "08 Dec 2026", status: "Pending" },
-  { id: 6, receiptId: "RCP-5025", student: "Meera Nair", branch: "Panvel", amount: 14100, method: "UPI", date: "06 Dec 2026", status: "Paid" },
-  { id: 7, receiptId: "RCP-5026", student: "Kabir Shah", branch: "Thane", amount: 14520, method: "Bank Transfer", date: "04 Dec 2026", status: "Paid" },
-  { id: 8, receiptId: "RCP-5027", student: "Aditi Rao", branch: "Andheri", amount: 15000, method: "Cash", date: "02 Dec 2026", status: "Paid" },
-  { id: 9, receiptId: "RCP-5028", student: "Neha Patil", branch: "Borivali", amount: 15500, method: "UPI", date: "30 Nov 2026", status: "Pending" },
-  { id: 10, receiptId: "RCP-5029", student: "Rahul Verma", branch: "Dadar", amount: 16000, method: "Bank Transfer", date: "28 Nov 2026", status: "Paid" },
-  { id: 11, receiptId: "RCP-5030", student: "Priya Shah", branch: "Navi Mumbai", amount: 16500, method: "UPI", date: "26 Nov 2026", status: "Paid" },
-  { id: 12, receiptId: "RCP-5031", student: "Omkar Patil", branch: "Panvel", amount: 17000, method: "Cash", date: "24 Nov 2026", status: "Pending" },
-  { id: 13, receiptId: "RCP-5032", student: "Sahil Khan", branch: "Thane", amount: 17500, method: "UPI", date: "22 Nov 2026", status: "Paid" },
-  { id: 14, receiptId: "RCP-5033", student: "Sneha Desai", branch: "Andheri", amount: 18000, method: "Bank Transfer", date: "20 Nov 2026", status: "Paid" },
-  { id: 15, receiptId: "RCP-5034", student: "Karan Mehta", branch: "Borivali", amount: 18500, method: "Cash", date: "18 Nov 2026", status: "Pending" },
-  { id: 16, receiptId: "RCP-5035", student: "Tara Menon", branch: "Dadar", amount: 19000, method: "UPI", date: "16 Nov 2026", status: "Paid" },
-  { id: 17, receiptId: "RCP-5036", student: "Dev Joshi", branch: "Navi Mumbai", amount: 19500, method: "Bank Transfer", date: "14 Nov 2026", status: "Paid" },
-  { id: 18, receiptId: "RCP-5037", student: "Mira Shah", branch: "Panvel", amount: 20000, method: "UPI", date: "12 Nov 2026", status: "Pending" },
-  { id: 19, receiptId: "RCP-5038", student: "Aryan Rao", branch: "Thane", amount: 20500, method: "Cash", date: "10 Nov 2026", status: "Paid" },
-  { id: 20, receiptId: "RCP-5039", student: "Riya More", branch: "Andheri", amount: 21000, method: "UPI", date: "08 Nov 2026", status: "Paid" },
-  { id: 21, receiptId: "RCP-5040", student: "Nikhil More", branch: "Borivali", amount: 21500, method: "Bank Transfer", date: "06 Nov 2026", status: "Pending" },
-  { id: 22, receiptId: "RCP-5041", student: "Pooja Nair", branch: "Dadar", amount: 22000, method: "UPI", date: "04 Nov 2026", status: "Paid" },
-  { id: 23, receiptId: "RCP-5042", student: "Aditya Nair", branch: "Navi Mumbai", amount: 22500, method: "Cash", date: "02 Nov 2026", status: "Paid" },
-  { id: 24, receiptId: "RCP-5043", student: "Sana Patil", branch: "Panvel", amount: 23000, method: "Bank Transfer", date: "30 Oct 2026", status: "Pending" },
-];
+import feeService from "../../../Services/feeService"; 
 
 const branches = [
   "Thane",
@@ -67,7 +39,134 @@ const emptyForm = {
   status: "Paid",
 };
 
-// ================= HELPERS =================
+const SUPER_ADMIN_CODES = new Set([
+  "SUPER_ADMIN",
+  "SUPERADMIN",
+  "SUPER_ADMINISTRATOR",
+  "SUPER_ADMINISTRATOR_ROLE",
+]);
+
+function normalizeRoleCode(value) {
+  return String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+}
+
+function collectRoleHints(node, out) {
+  if (!node) return;
+  if (typeof node === "string") {
+    out.push(node);
+    return;
+  }
+  if (Array.isArray(node)) {
+    node.forEach((item) => collectRoleHints(item, out));
+    return;
+  }
+  if (typeof node === "object") {
+    if (node.is_superuser === true || node.isSuperuser === true) {
+      out.push("SUPER_ADMIN");
+    }
+    ["role", "role_code", "roleCode", "code", "name", "role_name", "roleName"].forEach(
+      (key) => {
+        if (typeof node[key] === "string") out.push(node[key]);
+      }
+    );
+    ["roles", "assignments", "user_roles", "branches", "user"].forEach((key) => {
+      if (node[key]) collectRoleHints(node[key], out);
+    });
+  }
+}
+
+function checkIsSuperAdmin() {
+  const hints = [];
+
+  for (const key of ["cms_user", "user", "auth_user", "roles", "user_roles"]) {
+    const raw = localStorage.getItem(key) || sessionStorage.getItem(key);
+    if (!raw) continue;
+    try {
+      collectRoleHints(JSON.parse(raw), hints);
+    } catch {
+      hints.push(raw);
+    }
+  }
+
+  if (hints.some((hint) => SUPER_ADMIN_CODES.has(normalizeRoleCode(hint)))) {
+    return true;
+  }
+
+  const hasCmsToken = Boolean(
+    localStorage.getItem("cms_access_token") || localStorage.getItem("token")
+  );
+  const onSuperAdminRoute = window.location.pathname
+    .toLowerCase()
+    .startsWith("/superadmin");
+
+  return hasCmsToken && onSuperAdminRoute;
+}
+
+function isForbiddenError(error) {
+  const status = error?.status ?? error?.response?.status;
+  if (status === 403) return true;
+  const msg = String(error?.message || "").toLowerCase();
+  return (
+    msg.includes("403") ||
+    msg.includes("forbidden") ||
+    msg.includes("permission")
+  );
+}
+
+function extractList(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.results)) return payload.results;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+}
+
+function formatDisplayDate(rawDate) {
+  if (!rawDate) return "—";
+  const parsed = new Date(`${String(rawDate).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return String(rawDate);
+  return parsed.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatMethodLabel(rawMethod) {
+  const map = {
+    UPI: "UPI",
+    CASH: "Cash",
+    BANK_TRANSFER: "Bank Transfer",
+    CARD: "Card",
+    ONLINE: "Online",
+    CHEQUE: "Cheque",
+  };
+  const key = String(rawMethod || "").toUpperCase();
+  return map[key] || rawMethod || "UPI";
+}
+
+function formatStatusLabel(rawStatus) {
+  const key = String(rawStatus || "").toUpperCase();
+  if (key === "PAID") return "Paid";
+  if (key === "FAILED") return "Failed";
+  return "Pending";
+}
+
+function normalizePayment(item) {
+  return {
+    id: item.id,
+    receiptId: item.receipt_id || item.receipt_number || item.receipt || `RCP-${item.id}`,
+    student: item.student_name || `Student #${item.student}`,
+    branch: item.branch_name || "Borivali",
+    amount: Number(item.amount ?? 0) || 0,
+    method: formatMethodLabel(item.payment_method || item.method),
+    date: formatDisplayDate(item.payment_date || item.date),
+    status: formatStatusLabel(item.status),
+    transactionReference: item.transaction_reference || "",
+  };
+}
 
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-IN", {
@@ -84,14 +183,16 @@ function StatusBadge({ status }) {
   };
 
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold ${styles[status] || "bg-slate-100 text-slate-600"}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold ${
+        styles[status] || "bg-slate-100 text-slate-600"
+      }`}
+    >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {status}
     </span>
   );
 }
-
-// ================= PAYMENT MODAL =================
 
 function PaymentModal({ show, onClose, onSave, editingPayment }) {
   const [form, setForm] = useState(emptyForm);
@@ -142,7 +243,6 @@ function PaymentModal({ show, onClose, onSave, editingPayment }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
       <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white shadow-xl">
-
         <div className="flex items-center justify-between border-b border-slate-100 p-5">
           <div>
             <h2 className="text-lg font-bold text-[#203D4C]">
@@ -153,7 +253,10 @@ function PaymentModal({ show, onClose, onSave, editingPayment }) {
             </p>
           </div>
 
-          <button onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+          <button
+            onClick={onClose}
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+          >
             <X size={19} />
           </button>
         </div>
@@ -220,7 +323,7 @@ function PaymentModal({ show, onClose, onSave, editingPayment }) {
                 <option>Bank Transfer</option>
                 <option>Cash</option>
                 <option>Card</option>
-                <option>Cheque</option>
+                <option>Online</option>
               </select>
             </div>
 
@@ -277,10 +380,15 @@ function PaymentModal({ show, onClose, onSave, editingPayment }) {
   );
 }
 
-// ================= MAIN COMPONENT =================
-
 function Fees() {
-  const [payments, setPayments] = useState(initialPayments);
+  const isSuperAdmin = useMemo(() => checkIsSuperAdmin(), []);
+
+  const [payments, setPayments] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [sortDirection, setSortDirection] = useState("none");
@@ -293,36 +401,76 @@ function Fees() {
 
   const itemsPerPage = 7;
 
-  // SUMMARY CALCULATIONS
+  const loadFeesData = useCallback(async () => {
+    if (!isSuperAdmin) {
+      setAccessDenied(true);
+      setLoading(false);
+      return;
+    }
 
-  const feeCollection = payments
-    .filter((payment) => payment.status === "Paid")
-    .reduce((total, payment) => total + payment.amount, 0);
+    setLoading(true);
+    setErrorMessage("");
+    setAccessDenied(false);
 
-  const pendingPayments = payments
-    .filter((payment) => payment.status === "Pending")
-    .reduce((total, payment) => total + payment.amount, 0);
+    try {
+      const [paymentsRes, summaryRes] = await Promise.all([
+        feeService.getPayments(),
+        feeService.getSummary().catch(() => null),
+      ]);
 
-  const branchRevenue = payments.reduce(
-    (total, payment) => total + payment.amount,
-    0
-  );
+      setPayments(extractList(paymentsRes).map(normalizePayment));
+      setSummary(summaryRes);
+    } catch (err) {
+      if (isForbiddenError(err)) {
+        setAccessDenied(true);
+        setPayments([]);
+      } else {
+        setErrorMessage(err?.message || "Failed to load fees and payments.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [isSuperAdmin]);
 
-  // SEARCH, FILTER AND SORT
+  useEffect(() => {
+    loadFeesData();
+  }, [loadFeesData]);
+
+  const feeCollection = useMemo(() => {
+    if (summary?.fee_collection !== undefined) {
+      return Number(summary.fee_collection) || 0;
+    }
+    return payments
+      .filter((payment) => payment.status === "Paid")
+      .reduce((total, payment) => total + payment.amount, 0);
+  }, [payments, summary]);
+
+  const pendingPayments = useMemo(() => {
+    if (summary?.pending_payments !== undefined) {
+      return Number(summary.pending_payments) || 0;
+    }
+    return payments
+      .filter((payment) => payment.status === "Pending")
+      .reduce((total, payment) => total + payment.amount, 0);
+  }, [payments, summary]);
+
+  const branchRevenue = useMemo(() => {
+    if (summary?.branch_revenue !== undefined) {
+      return Number(summary.branch_revenue) || 0;
+    }
+    return payments.reduce((total, payment) => total + payment.amount, 0);
+  }, [payments, summary]);
 
   const filteredPayments = useMemo(() => {
     let result = payments.filter((payment) => {
       const query = search.toLowerCase();
-
       const matchesSearch =
         payment.receiptId.toLowerCase().includes(query) ||
         payment.student.toLowerCase().includes(query) ||
         payment.branch.toLowerCase().includes(query) ||
         payment.method.toLowerCase().includes(query);
-
       const matchesStatus =
         statusFilter === "All" || payment.status === statusFilter;
-
       return matchesSearch && matchesStatus;
     });
 
@@ -337,33 +485,27 @@ function Fees() {
   }, [payments, search, statusFilter, sortDirection]);
 
   const totalPages = Math.ceil(filteredPayments.length / itemsPerPage);
-
   const paginatedPayments = filteredPayments.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
 
-  // BRANCH SORT
-
   const handleBranchSort = () => {
-    setSortDirection((prev) => {
-      if (prev === "none") return "asc";
-      if (prev === "asc") return "desc";
-      return "none";
-    });
-
+    setSortDirection((prev) =>
+      prev === "none" ? "asc" : prev === "asc" ? "desc" : "none"
+    );
     setCurrentPage(1);
   };
 
-  // ADD / EDIT
-
   const openAddModal = () => {
+    if (!isSuperAdmin) return;
     setEditingPayment(null);
     setShowModal(true);
     setActiveMenu(null);
   };
 
   const openEditModal = (payment) => {
+    if (!isSuperAdmin) return;
     setEditingPayment(payment);
     setShowModal(true);
     setActiveMenu(null);
@@ -375,63 +517,55 @@ function Fees() {
     setEditingPayment(null);
   };
 
-  const handleSave = (form) => {
-    if (editingPayment) {
-      setPayments((prev) =>
-        prev.map((payment) =>
-          payment.id === editingPayment.id
-            ? { ...payment, ...form }
-            : payment
-        )
-      );
-    } else {
-      const nextNumber =
-        Math.max(
-          5019,
-          ...payments.map((payment) =>
-            Number(payment.receiptId.replace("RCP-", ""))
+  const handleSave = useCallback(
+    (form) => {
+      if (!isSuperAdmin) return;
+
+      if (editingPayment) {
+        setPayments((prev) =>
+          prev.map((payment) =>
+            payment.id === editingPayment.id ? { ...payment, ...form } : payment
           )
-        ) + 1;
+        );
+      } else {
+        const date = form.date
+          ? formatDisplayDate(form.date)
+          : formatDisplayDate(new Date().toISOString().slice(0, 10));
 
-      const date = new Date(form.date + "T00:00:00").toLocaleDateString(
-        "en-GB",
-        { day: "2-digit", month: "short", year: "numeric" }
-      );
+        setPayments((prev) => [
+          {
+            ...form,
+            id: Date.now(),
+            receiptId: `RCP-${Date.now().toString().slice(-4)}`,
+            date,
+          },
+          ...prev,
+        ]);
+        setCurrentPage(1);
+      }
 
-      setPayments((prev) => [
-        ...prev,
-        {
-          ...form,
-          id: Date.now(),
-          receiptId: `RCP-${nextNumber}`,
-          date,
-        },
-      ]);
+      closeModal();
+    },
+    [editingPayment, isSuperAdmin]
+  );
 
-      setCurrentPage(1);
-    }
+  const handleDelete = useCallback(
+    (id) => {
+      if (!isSuperAdmin) return;
+      if (!window.confirm("Are you sure you want to delete this payment?")) {
+        return;
+      }
 
-    closeModal();
-  };
-
-  // DELETE
-
-  const handleDelete = (id) => {
-    if (!window.confirm("Are you sure you want to delete this payment?")) {
-      return;
-    }
-
-    setPayments((prev) =>
-      prev.filter((payment) => payment.id !== id)
-    );
-
-    setActiveMenu(null);
-    setViewPayment(null);
-  };
-
-  // CSV EXPORT
+      setPayments((prev) => prev.filter((payment) => payment.id !== id));
+      setActiveMenu(null);
+      setViewPayment(null);
+    },
+    [isSuperAdmin]
+  );
 
   const handleExport = () => {
+    if (!isSuperAdmin) return;
+
     const headers = [
       "Receipt ID",
       "Student",
@@ -454,25 +588,38 @@ function Fees() {
 
     const csv = [headers, ...rows]
       .map((row) =>
-        row.map((value) =>
-          `"${String(value ?? "").replace(/"/g, '""')}"`
-        ).join(",")
+        row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")
       )
       .join("\n");
 
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-
     link.href = url;
     link.download = "nettech-fees-payments.csv";
     link.click();
-
     URL.revokeObjectURL(url);
   };
+
+  if (accessDenied) {
+    return (
+      <div className="min-h-screen bg-[#F2F7F7] p-4 sm:p-6 lg:p-7">
+        <div className="mx-auto max-w-[1600px]">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-amber-900 shadow-sm">
+            <div className="flex items-start gap-3">
+              <ShieldAlert className="mt-0.5 shrink-0 text-amber-700" size={20} />
+              <div>
+                <h2 className="text-sm font-bold">Super Admin Access Required</h2>
+                <p className="mt-1 text-xs text-amber-800">
+                  Fees and payment records can only be viewed by Super Admins.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const selectClass =
     "h-[38px] appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-8 text-xs font-medium text-slate-700 outline-none focus:border-[#27899F]";
@@ -483,18 +630,11 @@ function Fees() {
       onClick={() => activeMenu && setActiveMenu(null)}
     >
       <div className="mx-auto max-w-[1600px]">
-
-        {/* BREADCRUMB */}
-
         <div className="mb-6 flex items-center gap-2 text-xs text-slate-500">
           <span>Workspace</span>
           <span>›</span>
-          <span className="font-semibold text-slate-800">
-            Fees & Payments
-          </span>
+          <span className="font-semibold text-slate-800">Fees & Payments</span>
         </div>
-
-        {/* PAGE HEADER */}
 
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -515,10 +655,7 @@ function Fees() {
           </button>
         </div>
 
-        {/* SUMMARY CARDS */}
-
         <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-center gap-2.5">
               <div className="rounded-lg bg-[#E4F4EF] p-2 text-[#288C75]">
@@ -528,7 +665,6 @@ function Fees() {
                 Fee Collection
               </span>
             </div>
-
             <h2 className="mt-2 text-xl font-bold text-[#193747]">
               {formatCurrency(feeCollection)}
             </h2>
@@ -543,7 +679,6 @@ function Fees() {
                 Pending Payments
               </span>
             </div>
-
             <h2 className="mt-2 text-xl font-bold text-[#193747]">
               {formatCurrency(pendingPayments)}
             </h2>
@@ -558,30 +693,20 @@ function Fees() {
                 Branch Revenue
               </span>
             </div>
-
             <h2 className="mt-2 text-xl font-bold text-[#193747]">
               {formatCurrency(branchRevenue)}
             </h2>
           </div>
         </div>
 
-        {/* PAYMENT TABLE */}
-
         <div className="overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm">
-
-          {/* TOOLBAR */}
-
           <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-3 sm:flex-row sm:items-center">
             <div className="flex flex-col flex-wrap gap-2 sm:flex-row">
-
-              {/* SEARCH */}
-
               <div className="relative">
                 <Search
                   size={15}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
                 />
-
                 <input
                   type="text"
                   placeholder="Search fees & payments..."
@@ -593,8 +718,6 @@ function Fees() {
                   className="h-[38px] w-full rounded-lg border border-slate-200 pl-9 pr-3 text-xs outline-none placeholder:text-slate-400 focus:border-[#27899F] sm:w-[320px]"
                 />
               </div>
-
-              {/* STATUS FILTER */}
 
               <div className="relative">
                 <select
@@ -610,15 +733,12 @@ function Fees() {
                   <option value="Pending">Pending</option>
                   <option value="Failed">Failed</option>
                 </select>
-
                 <ChevronDown
                   size={13}
                   className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
                 />
               </div>
             </div>
-
-            {/* EXPORT */}
 
             <button
               onClick={handleExport}
@@ -629,7 +749,11 @@ function Fees() {
             </button>
           </div>
 
-          {/* TABLE */}
+          {errorMessage && (
+            <div className="border-b border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
+              {errorMessage}
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1050px] border-collapse text-left">
@@ -638,11 +762,9 @@ function Fees() {
                   <th className="px-3 py-3.5 text-[11px] font-semibold text-slate-600 sm:px-3.5">
                     Receipt ID
                   </th>
-
                   <th className="px-3 py-3.5 text-[11px] font-semibold text-slate-600 sm:px-3.5">
                     Student
                   </th>
-
                   <th className="px-3 py-3.5 text-[11px] font-semibold text-slate-600 sm:px-3.5">
                     <button
                       onClick={handleBranchSort}
@@ -650,37 +772,27 @@ function Fees() {
                       title="Sort by branch"
                     >
                       Branch
-
-                      {sortDirection === "none" && (
-                        <ArrowUpDown size={13} />
-                      )}
-
+                      {sortDirection === "none" && <ArrowUpDown size={13} />}
                       {sortDirection === "asc" && (
                         <ArrowUp size={13} className="text-[#217C91]" />
                       )}
-
                       {sortDirection === "desc" && (
                         <ArrowDown size={13} className="text-[#217C91]" />
                       )}
                     </button>
                   </th>
-
                   <th className="px-3 py-3.5 text-[11px] font-semibold text-slate-600 sm:px-3.5">
                     Amount
                   </th>
-
                   <th className="px-3 py-3.5 text-[11px] font-semibold text-slate-600 sm:px-3.5">
                     Payment Method
                   </th>
-
                   <th className="px-3 py-3.5 text-[11px] font-semibold text-slate-600 sm:px-3.5">
                     Date
                   </th>
-
                   <th className="px-3 py-3.5 text-[11px] font-semibold text-slate-600 sm:px-3.5">
                     Status
                   </th>
-
                   <th className="px-3 py-3.5 text-center text-[11px] font-semibold text-slate-600 sm:px-3.5">
                     Actions
                   </th>
@@ -688,92 +800,91 @@ function Fees() {
               </thead>
 
               <tbody className="divide-y divide-slate-200">
-                {paginatedPayments.map((payment) => (
-                  <tr
-                    key={payment.id}
-                    className="transition hover:bg-[#F8FAFA]"
-                  >
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {payment.receiptId}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs font-semibold text-[#203D4C]">
-                      {payment.student}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {payment.branch}
-                    </td>
-
-                    <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                      {formatCurrency(payment.amount)}
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-slate-600">
-                      {payment.method}
-                    </td>
-
-                    <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                      {payment.date}
-                    </td>
-
-                    <td className="px-3 py-3.5">
-                      <StatusBadge status={payment.status} />
-                    </td>
-
-                    {/* ACTIONS */}
-
-                    <td className="relative px-3 py-3.5 text-center">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveMenu(
-                            activeMenu === payment.id ? null : payment.id
-                          );
-                        }}
-                        className="rounded-md p-1 text-slate-600 hover:bg-slate-100"
-                      >
-                        <MoreHorizontal size={18} />
-                      </button>
-
-                      {activeMenu === payment.id && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute right-8 top-10 z-30 w-44 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
-                        >
-                          <button
-                            onClick={() => {
-                              setViewPayment(payment);
-                              setActiveMenu(null);
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
-                          >
-                            <Eye size={14} />
-                            View Details
-                          </button>
-
-                          <button
-                            onClick={() => openEditModal(payment)}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
-                          >
-                            <Pencil size={14} />
-                            Edit Payment
-                          </button>
-
-                          <button
-                            onClick={() => handleDelete(payment.id)}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 size={14} />
-                            Delete Payment
-                          </button>
-                        </div>
-                      )}
+                {loading ? (
+                  <tr>
+                    <td
+                      colSpan="8"
+                      className="px-4 py-12 text-center text-sm text-slate-500"
+                    >
+                      Loading fee payments...
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  paginatedPayments.map((payment) => (
+                    <tr key={payment.id} className="transition hover:bg-[#F8FAFA]">
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {payment.receiptId}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs font-semibold text-[#203D4C]">
+                        {payment.student}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {payment.branch}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                        {formatCurrency(payment.amount)}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-600">
+                        {payment.method}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                        {payment.date}
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <StatusBadge status={payment.status} />
+                      </td>
+                      <td className="relative px-3 py-3.5 text-center">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveMenu(
+                              activeMenu === payment.id ? null : payment.id
+                            );
+                          }}
+                          className="rounded-md p-1 text-slate-600 hover:bg-slate-100"
+                        >
+                          <MoreHorizontal size={18} />
+                        </button>
 
-                {paginatedPayments.length === 0 && (
+                        {activeMenu === payment.id && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute right-8 top-10 z-30 w-44 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
+                          >
+                            <button
+                              onClick={() => {
+                                setViewPayment(payment);
+                                setActiveMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
+                            >
+                              <Eye size={14} />
+                              View Details
+                            </button>
+
+                            <button
+                              onClick={() => openEditModal(payment)}
+                              className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
+                            >
+                              <Pencil size={14} />
+                              Edit Payment
+                            </button>
+
+                            <button
+                              onClick={() => handleDelete(payment.id)}
+                              className="flex w-full items-center gap-2 px-3 py-2.5 text-xs text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 size={14} />
+                              Delete Payment
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+
+                {!loading && paginatedPayments.length === 0 && (
                   <tr>
                     <td
                       colSpan="8"
@@ -787,28 +898,20 @@ function Fees() {
             </table>
           </div>
 
-          {/* PAGINATION */}
-
           <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-3 py-3 sm:flex-row sm:items-center sm:px-4">
             <p className="text-xs text-slate-500">
               Showing{" "}
               {filteredPayments.length === 0
                 ? 0
                 : (currentPage - 1) * itemsPerPage + 1}
-              –
-              {Math.min(
-                currentPage * itemsPerPage,
-                filteredPayments.length
-              )}{" "}
+              –{Math.min(currentPage * itemsPerPage, filteredPayments.length)}{" "}
               of {filteredPayments.length}
             </p>
 
             <div className="flex items-center justify-end gap-2">
               <button
                 disabled={currentPage === 1}
-                onClick={() =>
-                  setCurrentPage((prev) => Math.max(1, prev - 1))
-                }
+                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft size={15} />
@@ -821,9 +924,7 @@ function Fees() {
               <button
                 disabled={currentPage >= totalPages || totalPages === 0}
                 onClick={() =>
-                  setCurrentPage((prev) =>
-                    Math.min(totalPages, prev + 1)
-                  )
+                  setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                 }
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -833,14 +934,10 @@ function Fees() {
           </div>
         </div>
 
-        {/* FOOTER */}
-
         <p className="mt-5 text-xs text-slate-500">
-          Nettech India Institute · Sample data · Changes last for this session only
+          Nettech India Institute · Live API connected to /fees/payments/
         </p>
       </div>
-
-      {/* ADD / EDIT MODAL */}
 
       <PaymentModal
         show={showModal}
@@ -849,12 +946,9 @@ function Fees() {
         editingPayment={editingPayment}
       />
 
-      {/* VIEW PAYMENT DETAILS */}
-
       {viewPayment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
           <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
-
             <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div>
                 <h2 className="text-lg font-bold text-[#203D4C]">
@@ -882,6 +976,9 @@ function Fees() {
                 ["Payment Method", viewPayment.method],
                 ["Date", viewPayment.date],
                 ["Status", viewPayment.status],
+                ...(viewPayment.transactionReference
+                  ? [["Reference", viewPayment.transactionReference]]
+                  : []),
               ].map(([label, value]) => (
                 <div
                   key={label}

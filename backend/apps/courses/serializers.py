@@ -1,36 +1,24 @@
 from rest_framework import serializers
-from backend.apps.courses.models import StudentCourse
+from .models import Course
 
 
-class StudentCourseSerializer(serializers.ModelSerializer):
-    title = serializers.CharField(
-        source="course.title",
-        read_only=True,
-    )
-
-    code = serializers.CharField(
-        source="course.code",
-        read_only=True,
-    )
-
-    instructor = serializers.CharField(
-        source="course.instructor",
-        read_only=True,
-    )
-
-    course_id = serializers.IntegerField(
-        source="course.id",
-        read_only=True,
-    )
-
+class CourseSerializer(serializers.ModelSerializer):
     class Meta:
-        model = StudentCourse
+        model = Course
         fields = [
             "id",
-            "course_id",
-            "title",
+            "name",
             "code",
-            "instructor",
-            "progress",
-            "enrolled_at",
+            "duration",
+            "category",
+            "fee",
+            "status",
+            "created_at",
+            "updated_at",
         ]
+        read_only_fields = ["id", "code", "created_at", "updated_at"]
+
+    def validate_fee(self, value):
+        if value < 0:
+            raise serializers.ValidationError("Course fee cannot be negative.")
+        return value

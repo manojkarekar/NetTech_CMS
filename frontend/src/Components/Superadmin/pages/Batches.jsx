@@ -1,4 +1,3 @@
-
 import React, { useCallback, useEffect, useState } from "react";
 import batchService from "../../../Services/batchService";
 import {
@@ -15,13 +14,21 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const DAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
 
 const EMPTY_FORM = {
   name: "",
-  course: "",
-  branch: "",
-  trainer: "",
+  course_code: "",
+  branch_code: "",
+  trainer_id: "",
   class_days: [],
   start_time: "09:00",
   end_time: "11:00",
@@ -77,9 +84,20 @@ const Batches = () => {
 
     setForm({
       name: batch.name || "",
-      course: batch.course?.id ?? batch.course ?? "",
-      branch: batch.branch?.id ?? batch.branch ?? "",
-      trainer: batch.trainer?.id ?? batch.trainer ?? "",
+      course_code:
+        batch.course_code ??
+        batch.course?.code ??
+        (typeof batch.course === "string" ? batch.course : ""),
+      branch_code:
+        batch.branch_code ??
+        batch.branch?.code ??
+        (typeof batch.branch === "string" ? batch.branch : ""),
+      trainer_id:
+        batch.trainer_id ??
+        batch.trainer_code ??
+        batch.trainer?.id ??
+        batch.trainer ??
+        "",
       class_days: batch.class_days || [],
       start_time: batch.start_time || "09:00",
       end_time: batch.end_time || "11:00",
@@ -116,6 +134,21 @@ const Batches = () => {
       return;
     }
 
+    if (!form.course_code.trim()) {
+      alert("Please enter course code.");
+      return;
+    }
+
+    if (!form.branch_code.trim()) {
+      alert("Please enter branch code.");
+      return;
+    }
+
+    if (!String(form.trainer_id).trim()) {
+      alert("Please enter trainer ID.");
+      return;
+    }
+
     if (!form.class_days.length) {
       alert("Please select at least one class day.");
       return;
@@ -128,9 +161,9 @@ const Batches = () => {
 
     const payload = {
       name: form.name.trim(),
-      course: Number(form.course),
-      branch: Number(form.branch),
-      trainer: Number(form.trainer),
+      course_code: form.course_code.trim().toUpperCase(),
+      branch_code: form.branch_code.trim().toUpperCase(),
+      trainer_id: String(form.trainer_id).trim().toUpperCase(),
       class_days: form.class_days,
       start_time: form.start_time,
       end_time: form.end_time,
@@ -180,8 +213,13 @@ const Batches = () => {
     const matchesSearch =
       (batch.name || "").toLowerCase().includes(searchText) ||
       (batch.code || "").toLowerCase().includes(searchText) ||
+      (batch.course_code || "").toLowerCase().includes(searchText) ||
       (batch.course_name || "").toLowerCase().includes(searchText) ||
+      (batch.branch_code || "").toLowerCase().includes(searchText) ||
       (batch.branch_name || "").toLowerCase().includes(searchText) ||
+      String(batch.trainer_id || batch.trainer_code || "")
+        .toLowerCase()
+        .includes(searchText) ||
       (batch.trainer_name || "").toLowerCase().includes(searchText);
 
     const matchesStatus =
@@ -194,8 +232,11 @@ const Batches = () => {
     const headers = [
       "Batch Code",
       "Batch Name",
+      "Course Code",
       "Course",
+      "Branch Code",
       "Branch",
+      "Trainer ID",
       "Trainer",
       "Days",
       "Start Time",
@@ -207,8 +248,11 @@ const Batches = () => {
     const rows = filteredBatches.map((batch) => [
       batch.code || "",
       batch.name || "",
+      batch.course_code || "",
       batch.course_name || "",
+      batch.branch_code || "",
       batch.branch_name || "",
+      batch.trainer_id || batch.trainer_code || "",
       batch.trainer_name || "",
       (batch.class_days || []).join(", "),
       batch.start_time || "",
@@ -258,6 +302,7 @@ const Batches = () => {
 
         <div className="flex gap-3">
           <button
+            type="button"
             onClick={exportCSV}
             className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
           >
@@ -266,6 +311,7 @@ const Batches = () => {
           </button>
 
           <button
+            type="button"
             onClick={openCreateModal}
             className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
           >
@@ -311,7 +357,7 @@ const Batches = () => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search batch, course, trainer or branch..."
+            placeholder="Search batch, course code, trainer ID or branch code..."
             className="w-full rounded-lg border bg-white py-2.5 pl-10 pr-4 outline-none focus:border-blue-500"
           />
         </div>
@@ -327,6 +373,7 @@ const Batches = () => {
         </select>
 
         <button
+          type="button"
           onClick={fetchBatches}
           className="flex items-center gap-2 rounded-lg border bg-white px-4 py-2.5 hover:bg-gray-100"
         >
@@ -363,6 +410,7 @@ const Batches = () => {
                 <td colSpan="8" className="py-12 text-center text-red-600">
                   {error}
                   <button
+                    type="button"
                     onClick={fetchBatches}
                     className="ml-3 text-blue-600 underline"
                   >
@@ -380,24 +428,43 @@ const Batches = () => {
               filteredBatches.map((batch) => (
                 <tr key={batch.id} className="hover:bg-gray-50">
                   <td className="px-5 py-4">
-                    <p className="font-semibold text-gray-800">
-                      {batch.name}
-                    </p>
+                    <p className="font-semibold text-gray-800">{batch.name}</p>
                     <p className="mt-1 text-xs text-gray-500">
                       {batch.code || `BATCH-${batch.id}`}
                     </p>
                   </td>
 
                   <td className="px-5 py-4 text-sm text-gray-700">
-                    {batch.course_name || batch.course}
+                    <p className="font-medium">
+                      {batch.course_code || batch.course}
+                    </p>
+                    {batch.course_name && (
+                      <p className="text-xs text-gray-500">
+                        {batch.course_name}
+                      </p>
+                    )}
                   </td>
 
                   <td className="px-5 py-4 text-sm text-gray-700">
-                    {batch.branch_name || batch.branch}
+                    <p className="font-medium">
+                      {batch.branch_code || batch.branch}
+                    </p>
+                    {batch.branch_name && (
+                      <p className="text-xs text-gray-500">
+                        {batch.branch_name}
+                      </p>
+                    )}
                   </td>
 
                   <td className="px-5 py-4 text-sm text-gray-700">
-                    {batch.trainer_name || batch.trainer}
+                    <p className="font-medium">
+                      {batch.trainer_name || batch.trainer}
+                    </p>
+                    {(batch.trainer_id || batch.trainer_code) && (
+                      <p className="text-xs text-gray-500">
+                        ID: {batch.trainer_id || batch.trainer_code}
+                      </p>
+                    )}
                   </td>
 
                   <td className="px-5 py-4 text-sm text-gray-700">
@@ -432,6 +499,7 @@ const Batches = () => {
                   <td className="px-5 py-4">
                     <div className="flex gap-2">
                       <button
+                        type="button"
                         onClick={() => {
                           setViewingBatch(batch);
                           setViewModalOpen(true);
@@ -443,6 +511,7 @@ const Batches = () => {
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => openEditModal(batch)}
                         className="rounded-md p-2 text-amber-600 hover:bg-amber-50"
                         title="Edit"
@@ -451,6 +520,7 @@ const Batches = () => {
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => handleDelete(batch)}
                         className="rounded-md p-2 text-red-600 hover:bg-red-50"
                         title="Delete"
@@ -476,6 +546,7 @@ const Batches = () => {
               </h2>
 
               <button
+                type="button"
                 onClick={() => setModalOpen(false)}
                 className="rounded-lg p-2 hover:bg-gray-100"
               >
@@ -501,43 +572,46 @@ const Batches = () => {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-sm font-medium">
-                    Course ID
+                    Course Code
                   </label>
                   <input
-                    type="number"
-                    name="course"
-                    value={form.course}
+                    type="text"
+                    name="course_code"
+                    value={form.course_code}
                     onChange={handleChange}
                     required
-                    className="w-full rounded-lg border px-4 py-2.5"
+                    className="w-full rounded-lg border px-4 py-2.5 uppercase"
+                    placeholder="e.g. CRS-101"
                   />
                 </div>
 
                 <div>
                   <label className="mb-1 block text-sm font-medium">
-                    Branch ID
+                    Branch Code
                   </label>
                   <input
-                    type="number"
-                    name="branch"
-                    value={form.branch}
+                    type="text"
+                    name="branch_code"
+                    value={form.branch_code}
                     onChange={handleChange}
                     required
-                    className="w-full rounded-lg border px-4 py-2.5"
+                    className="w-full rounded-lg border px-4 py-2.5 uppercase"
+                    placeholder="e.g. BOR-001"
                   />
                 </div>
 
                 <div>
                   <label className="mb-1 block text-sm font-medium">
-                    Trainer User ID
+                    Trainer ID
                   </label>
                   <input
-                    type="number"
-                    name="trainer"
-                    value={form.trainer}
+                    type="text"
+                    name="trainer_id"
+                    value={form.trainer_id}
                     onChange={handleChange}
                     required
-                    className="w-full rounded-lg border px-4 py-2.5"
+                    className="w-full rounded-lg border px-4 py-2.5 uppercase"
+                    placeholder="e.g. TRN-BOR-0001"
                   />
                 </div>
               </div>
@@ -659,6 +733,7 @@ const Batches = () => {
               <h2 className="text-xl font-semibold">Batch Details</h2>
 
               <button
+                type="button"
                 onClick={() => setViewModalOpen(false)}
                 className="rounded-lg p-2 hover:bg-gray-100"
               >
@@ -670,12 +745,18 @@ const Batches = () => {
               <Detail label="Batch Name" value={viewingBatch.name} />
               <Detail label="Batch Code" value={viewingBatch.code} />
               <Detail
-                label="Course"
-                value={viewingBatch.course_name || viewingBatch.course}
+                label="Course Code"
+                value={viewingBatch.course_code || viewingBatch.course}
               />
+              <Detail label="Course Name" value={viewingBatch.course_name} />
               <Detail
-                label="Branch"
-                value={viewingBatch.branch_name || viewingBatch.branch}
+                label="Branch Code"
+                value={viewingBatch.branch_code || viewingBatch.branch}
+              />
+              <Detail label="Branch Name" value={viewingBatch.branch_name} />
+              <Detail
+                label="Trainer ID"
+                value={viewingBatch.trainer_id || viewingBatch.trainer_code}
               />
               <Detail
                 label="Trainer"

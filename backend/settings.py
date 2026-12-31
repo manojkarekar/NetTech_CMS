@@ -79,6 +79,12 @@ INSTALLED_APPS = [
     'backend.apps.certificates',
     'backend.apps.notifications',
     'backend.apps.hr',
+    'backend.apps.trainers',
+    'backend.apps.admissions',
+    'backend.apps.leads',
+    'backend.apps.progress',
+    'backend.apps.reports',
+    'backend.apps.settings',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'

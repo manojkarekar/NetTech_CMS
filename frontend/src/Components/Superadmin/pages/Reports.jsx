@@ -1,14 +1,12 @@
-
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Download,
   ChevronDown,
   MoreHorizontal,
-  Eye,
   X,
+  ShieldAlert,
 } from "lucide-react";
-
-// ================= SAMPLE DATA =================
+import reportService from "../../../Services/reportService"; 
 
 const branches = [
   "Thane",
@@ -19,216 +17,284 @@ const branches = [
   "Panvel",
 ];
 
-const admissionData = [
-  { id: 1, applicant: "Aarav Sharma", branch: "Thane", course: "Full Stack Development", source: "Walk-in", date: "2026-12-16", status: "In Review" },
-  { id: 2, applicant: "Ishita Patel", branch: "Andheri", course: "Cyber Security", source: "Website", date: "2026-12-14", status: "Confirmed" },
-  { id: 3, applicant: "Rohan Mehta", branch: "Borivali", course: "Cloud Computing", source: "Walk-in", date: "2026-12-12", status: "Confirmed" },
-  { id: 4, applicant: "Ananya Desai", branch: "Dadar", course: "Data Science", source: "Website", date: "2026-12-10", status: "Confirmed" },
-  { id: 5, applicant: "Vedant Joshi", branch: "Navi Mumbai", course: "Digital Marketing", source: "Walk-in", date: "2026-12-08", status: "Confirmed" },
-  { id: 6, applicant: "Meera Nair", branch: "Panvel", course: "Graphic Design", source: "Website", date: "2026-12-06", status: "In Review" },
-  { id: 7, applicant: "Kabir Shah", branch: "Thane", course: "Python Programming", source: "Walk-in", date: "2026-12-04", status: "Confirmed" },
-  { id: 8, applicant: "Aditi Rao", branch: "Andheri", course: "Full Stack Development", source: "Referral", date: "2026-12-02", status: "Confirmed" },
-  { id: 9, applicant: "Neha Patil", branch: "Borivali", course: "Cyber Security", source: "Website", date: "2026-11-30", status: "In Review" },
-  { id: 10, applicant: "Rahul Verma", branch: "Dadar", course: "Cloud Computing", source: "Walk-in", date: "2026-11-28", status: "Confirmed" },
-  { id: 11, applicant: "Priya Shah", branch: "Navi Mumbai", course: "Data Science", source: "Referral", date: "2026-11-26", status: "Confirmed" },
-  { id: 12, applicant: "Om Jadhav", branch: "Panvel", course: "Digital Marketing", source: "Website", date: "2026-11-24", status: "In Review" },
-  { id: 13, applicant: "Sahil Khan", branch: "Thane", course: "Graphic Design", source: "Walk-in", date: "2026-11-22", status: "Confirmed" },
-  { id: 14, applicant: "Sneha Desai", branch: "Andheri", course: "Python Programming", source: "Website", date: "2026-11-20", status: "Confirmed" },
-  { id: 15, applicant: "Karan Mehta", branch: "Borivali", course: "Full Stack Development", source: "Referral", date: "2026-11-18", status: "In Review" },
-  { id: 16, applicant: "Tara Menon", branch: "Dadar", course: "Cyber Security", source: "Walk-in", date: "2026-11-16", status: "Confirmed" },
-  { id: 17, applicant: "Dev Joshi", branch: "Navi Mumbai", course: "Cloud Computing", source: "Website", date: "2026-11-14", status: "Confirmed" },
-  { id: 18, applicant: "Mira Shah", branch: "Panvel", course: "Data Science", source: "Referral", date: "2026-11-12", status: "In Review" },
-  { id: 19, applicant: "Aryan Rao", branch: "Thane", course: "Digital Marketing", source: "Website", date: "2026-11-10", status: "Confirmed" },
-  { id: 20, applicant: "Riya More", branch: "Andheri", course: "Graphic Design", source: "Walk-in", date: "2026-11-08", status: "Confirmed" },
-  { id: 21, applicant: "Nikhil More", branch: "Borivali", course: "Python Programming", source: "Referral", date: "2026-11-06", status: "In Review" },
-  { id: 22, applicant: "Pooja Nair", branch: "Dadar", course: "Full Stack Development", source: "Website", date: "2026-11-04", status: "Confirmed" },
-  { id: 23, applicant: "Aditya Nair", branch: "Navi Mumbai", course: "Cyber Security", source: "Walk-in", date: "2026-11-02", status: "Confirmed" },
-  { id: 24, applicant: "Sana Patil", branch: "Panvel", course: "Cloud Computing", source: "Referral", date: "2026-10-30", status: "In Review" },
-];
-
-const studentData = admissionData.map((item, index) => ({
-  ...item,
-  studentId: `NI-${2401 + index}`,
-  name: item.applicant,
-  contact: `${item.applicant.toLowerCase().replace(" ", ".")}@example.com`,
-  feeStatus: index % 4 === 0 ? "Pending" : "Paid",
-}));
-
-const employeeData = [
-  { id: 1, employee: "Rajesh Patil", branch: "Thane", department: "Operations", designation: "Branch Manager", status: "Active" },
-  { id: 2, employee: "Priya Shah", branch: "Andheri", department: "Operations", designation: "Branch Manager", status: "Active" },
-  { id: 3, employee: "Amit Deshmukh", branch: "Borivali", department: "Operations", designation: "Branch Manager", status: "Active" },
-  { id: 4, employee: "Neha Kulkarni", branch: "Dadar", department: "Operations", designation: "Branch Manager", status: "Active" },
-  { id: 5, employee: "Vikram Rao", branch: "Navi Mumbai", department: "Operations", designation: "Branch Manager", status: "Active" },
-  { id: 6, employee: "Smita Naik", branch: "Panvel", department: "Operations", designation: "Branch Manager", status: "Active" },
-];
-
-const feeData = studentData.map((item, index) => ({
-  ...item,
-  receiptId: `RCP-${5020 + index}`,
-  amount: 12000 + index * 420,
-  method: index % 2 === 0 ? "Bank Transfer" : "UPI",
-  status: index % 4 === 0 ? "Pending" : "Paid",
-}));
-
-const reportOptions = {
-  Admissions: {
-    data: admissionData,
-    columns: [
-      { key: "applicant", label: "Applicant" },
-      { key: "branch", label: "Branch" },
-      { key: "course", label: "Course" },
-      { key: "source", label: "Source" },
-      { key: "date", label: "Admission Date", date: true },
-      { key: "status", label: "Status", badge: true },
-    ],
-  },
-  Students: {
-    data: studentData,
-    columns: [
-      { key: "studentId", label: "Student ID" },
-      { key: "name", label: "Student Name" },
-      { key: "branch", label: "Branch" },
-      { key: "course", label: "Course" },
-      { key: "contact", label: "Contact" },
-      { key: "feeStatus", label: "Fee Status", badge: true },
-    ],
-  },
-  Employees: {
-    data: employeeData,
-    columns: [
-      { key: "employee", label: "Employee" },
-      { key: "department", label: "Department" },
-      { key: "branch", label: "Branch" },
-      { key: "designation", label: "Designation" },
-      { key: "status", label: "Status", badge: true },
-    ],
-  },
-  "Fees & Payments": {
-    data: feeData,
-    columns: [
-      { key: "receiptId", label: "Receipt ID" },
-      { key: "student", label: "Student" },
-      { key: "branch", label: "Branch" },
-      { key: "amount", label: "Amount" },
-      { key: "method", label: "Payment Method" },
-      { key: "status", label: "Status", badge: true },
-    ],
-  },
+const defaultColumnsByType = {
+  Admissions: [
+    { key: "applicant", label: "Applicant" },
+    { key: "branch", label: "Branch" },
+    { key: "course", label: "Course" },
+    { key: "source", label: "Source" },
+    { key: "date", label: "Admission Date", date: true },
+    { key: "status", label: "Status", badge: true },
+  ],
+  Students: [
+    { key: "studentId", label: "Student ID" },
+    { key: "name", label: "Student Name" },
+    { key: "branch", label: "Branch" },
+    { key: "course", label: "Course" },
+    { key: "contact", label: "Contact" },
+    { key: "feeStatus", label: "Fee Status", badge: true },
+  ],
+  Employees: [
+    { key: "employee", label: "Employee" },
+    { key: "department", label: "Department" },
+    { key: "branch", label: "Branch" },
+    { key: "designation", label: "Designation" },
+    { key: "status", label: "Status", badge: true },
+  ],
+  "Fees & Payments": [
+    { key: "receiptId", label: "Receipt ID" },
+    { key: "student", label: "Student" },
+    { key: "branch", label: "Branch" },
+    { key: "amount", label: "Amount" },
+    { key: "method", label: "Payment Method" },
+    { key: "status", label: "Status", badge: true },
+  ],
 };
 
-// ================= HELPERS =================
+const reportTypes = Object.keys(defaultColumnsByType);
+
+const SUPER_ADMIN_CODES = new Set([
+  "SUPER_ADMIN",
+  "SUPERADMIN",
+  "SUPER_ADMINISTRATOR",
+  "SUPER_ADMINISTRATOR_ROLE",
+]);
+
+function normalizeRoleCode(value) {
+  return String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+}
+
+function collectRoleHints(node, out) {
+  if (!node) return;
+  if (typeof node === "string") {
+    out.push(node);
+    return;
+  }
+  if (Array.isArray(node)) {
+    node.forEach((item) => collectRoleHints(item, out));
+    return;
+  }
+  if (typeof node === "object") {
+    if (node.is_superuser === true || node.isSuperuser === true) {
+      out.push("SUPER_ADMIN");
+    }
+    ["role", "role_code", "roleCode", "code", "name", "role_name", "roleName"].forEach(
+      (key) => {
+        if (typeof node[key] === "string") out.push(node[key]);
+      }
+    );
+    ["roles", "assignments", "user_roles", "branches", "user"].forEach((key) => {
+      if (node[key]) collectRoleHints(node[key], out);
+    });
+  }
+}
+
+function checkIsSuperAdmin() {
+  const hints = [];
+
+  for (const key of ["cms_user", "user", "auth_user", "roles", "user_roles"]) {
+    const raw = localStorage.getItem(key) || sessionStorage.getItem(key);
+    if (!raw) continue;
+    try {
+      collectRoleHints(JSON.parse(raw), hints);
+    } catch {
+      hints.push(raw);
+    }
+  }
+
+  if (hints.some((hint) => SUPER_ADMIN_CODES.has(normalizeRoleCode(hint)))) {
+    return true;
+  }
+
+  const hasCmsToken = Boolean(
+    localStorage.getItem("cms_access_token") || localStorage.getItem("token")
+  );
+  const onSuperAdminRoute = window.location.pathname
+    .toLowerCase()
+    .startsWith("/superadmin");
+
+  return hasCmsToken && onSuperAdminRoute;
+}
+
+function isForbiddenError(error) {
+  const status = error?.status ?? error?.response?.status;
+  if (status === 403) return true;
+  const msg = String(error?.message || "").toLowerCase();
+  return (
+    msg.includes("403") ||
+    msg.includes("forbidden") ||
+    msg.includes("permission")
+  );
+}
 
 const formatDate = (date) => {
   if (!date) return "-";
+  const parsed = new Date(`${String(date).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return String(date);
 
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
+  return parsed.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
 };
 
+const formatAmount = (amount) => {
+  const numeric = Number(amount);
+  if (Number.isNaN(numeric)) return String(amount ?? "-");
+  return `₹${numeric.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+};
+
 function StatusBadge({ status }) {
+  const normalized = String(status || "").toLowerCase();
   const style =
-    status === "Confirmed" || status === "Active" || status === "Paid"
+    normalized === "confirmed" ||
+    normalized === "active" ||
+    normalized === "paid"
       ? "bg-[#E7F5EF] text-[#176A50]"
-      : status === "In Review" || status === "Pending"
+      : normalized === "in review" || normalized === "pending"
       ? "bg-[#FFF2DA] text-[#946315]"
       : "bg-slate-100 text-slate-600";
 
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold ${style}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold ${style}`}
+    >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {status}
     </span>
   );
 }
 
-// ================= MAIN COMPONENT =================
-
 function Reports() {
+  const isSuperAdmin = useMemo(() => checkIsSuperAdmin(), []);
+
   const [reportType, setReportType] = useState("Admissions");
   const [selectedBranch, setSelectedBranch] = useState("All Branches");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+
+  const [columns, setColumns] = useState(defaultColumnsByType.Admissions);
+  const [rows, setRows] = useState([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const [viewRecord, setViewRecord] = useState(null);
 
-  const currentReport = reportOptions[reportType];
-
-  // FILTER RECORDS
-
-  const filteredData = useMemo(() => {
-    return currentReport.data.filter((item) => {
-      const matchesBranch =
-        selectedBranch === "All Branches" ||
-        item.branch === selectedBranch;
-
-      const recordDate = item.date || "";
-
-      const matchesFrom = !fromDate || !recordDate || recordDate >= fromDate;
-      const matchesTo = !toDate || !recordDate || recordDate <= toDate;
-
-      return matchesBranch && matchesFrom && matchesTo;
-    });
-  }, [currentReport, selectedBranch, fromDate, toDate]);
-
-  // CSV EXPORT
-
-  const downloadCSV = () => {
-    if (!filteredData.length) {
-      alert("No records available to export.");
+  const loadPreview = useCallback(async () => {
+    if (!isSuperAdmin) {
+      setAccessDenied(true);
+      setLoading(false);
       return;
     }
 
-    const headers = currentReport.columns.map((col) => col.label);
+    setLoading(true);
+    setErrorMessage("");
+    setAccessDenied(false);
 
-    const rows = filteredData.map((item) =>
-      currentReport.columns.map((col) => {
-        const value =
-          col.key === "date"
-            ? formatDate(item[col.key])
-            : col.key === "amount"
-            ? `₹${Number(item[col.key]).toLocaleString("en-IN")}`
-            : item[col.key] ?? "";
+    try {
+      const response = await reportService.getPreview({
+        type: reportType,
+        branch: selectedBranch,
+        fromDate,
+        toDate,
+      });
 
-        return `"${String(value).replace(/"/g, '""')}"`;
-      })
-    );
+      const apiColumns =
+        Array.isArray(response?.columns) && response.columns.length > 0
+          ? response.columns
+          : defaultColumnsByType[reportType] || [];
+      const apiRows = Array.isArray(response?.results)
+        ? response.results
+        : Array.isArray(response?.data)
+        ? response.data
+        : [];
 
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row.map((value) =>
-          typeof value === "string" && value.startsWith('"')
-            ? value
-            : `"${String(value).replace(/"/g, '""')}"`
-        ).join(",")
-      )
-      .join("\n");
+      setColumns(apiColumns);
+      setRows(apiRows);
+      setTotalCount(
+        typeof response?.count === "number" ? response.count : apiRows.length
+      );
+    } catch (err) {
+      if (isForbiddenError(err)) {
+        setAccessDenied(true);
+        setRows([]);
+        setTotalCount(0);
+      } else {
+        setColumns(defaultColumnsByType[reportType] || []);
+        setRows([]);
+        setTotalCount(0);
+        setErrorMessage(err?.message || "Failed to load report preview.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [isSuperAdmin, reportType, selectedBranch, fromDate, toDate]);
 
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
+  useEffect(() => {
+    loadPreview();
+  }, [loadPreview]);
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+  const downloadCSV = async () => {
+    if (!isSuperAdmin) {
+      setAccessDenied(true);
+      return;
+    }
 
-    link.href = url;
-    link.download = `${reportType.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-report.csv`;
-    link.click();
+    setDownloading(true);
+    setErrorMessage("");
 
-    URL.revokeObjectURL(url);
+    try {
+      await reportService.downloadCsv({
+        type: reportType,
+        branch: selectedBranch,
+        fromDate,
+        toDate,
+      });
+    } catch (err) {
+      if (isForbiddenError(err)) {
+        setAccessDenied(true);
+      } else {
+        setErrorMessage(err?.message || "Failed to export CSV report.");
+      }
+    } finally {
+      setDownloading(false);
+    }
   };
+
+  if (accessDenied) {
+    return (
+      <div className="min-h-screen bg-[#F2F7F7] p-4 sm:p-6 lg:p-7">
+        <div className="mx-auto max-w-[1600px]">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-amber-900 shadow-sm">
+            <div className="flex items-start gap-3">
+              <ShieldAlert className="mt-0.5 shrink-0 text-amber-700" size={20} />
+              <div>
+                <h2 className="text-sm font-bold">Super Admin Access Required</h2>
+                <p className="mt-1 text-xs text-amber-800">
+                  Reports and analytics can only be viewed or exported by Super Admins.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const selectClass =
     "h-[38px] w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-9 text-xs font-medium text-slate-700 outline-none focus:border-[#27899F]";
 
+  const previewRows = rows.slice(0, 7);
+
   return (
     <div className="min-h-screen bg-[#F2F7F7] p-4 sm:p-6 lg:p-7">
       <div className="mx-auto max-w-[1600px]">
-
-        {/* BREADCRUMB */}
-
         <div className="mb-6 flex items-center gap-2 text-xs text-slate-500">
           <span>Workspace</span>
           <span>›</span>
@@ -237,43 +303,33 @@ function Reports() {
           </span>
         </div>
 
-        {/* HEADER */}
-
         <div className="mb-5">
           <h1 className="text-2xl font-bold tracking-tight text-[#193747]">
             Reports & Analytics
           </h1>
-
           <p className="mt-1 text-xs text-slate-500">
             Filter institute records and download a report for your selected branch or date range.
           </p>
         </div>
 
-        {/* FILTER PANEL */}
-
         <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
           <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-
-            {/* REPORT TYPE */}
-
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-[#263F4C]">
                 Report type
               </label>
-
               <div className="relative">
                 <select
                   value={reportType}
                   onChange={(e) => setReportType(e.target.value)}
                   className={selectClass}
                 >
-                  {Object.keys(reportOptions).map((option) => (
+                  {reportTypes.map((option) => (
                     <option key={option} value={option}>
                       {option}
                     </option>
                   ))}
                 </select>
-
                 <ChevronDown
                   size={14}
                   className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
@@ -281,13 +337,10 @@ function Reports() {
               </div>
             </div>
 
-            {/* BRANCH */}
-
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-[#263F4C]">
                 Branch
               </label>
-
               <div className="relative">
                 <select
                   value={selectedBranch}
@@ -295,14 +348,12 @@ function Reports() {
                   className={selectClass}
                 >
                   <option value="All Branches">All Branches</option>
-
                   {branches.map((branch) => (
                     <option key={branch} value={branch}>
                       {branch}
                     </option>
                   ))}
                 </select>
-
                 <ChevronDown
                   size={14}
                   className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
@@ -310,13 +361,10 @@ function Reports() {
               </div>
             </div>
 
-            {/* FROM DATE */}
-
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-[#263F4C]">
                 From
               </label>
-
               <input
                 type="date"
                 value={fromDate}
@@ -326,13 +374,10 @@ function Reports() {
               />
             </div>
 
-            {/* TO DATE */}
-
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-[#263F4C]">
                 To
               </label>
-
               <input
                 type="date"
                 value={toDate}
@@ -342,40 +387,36 @@ function Reports() {
               />
             </div>
 
-            {/* DOWNLOAD */}
-
             <button
               onClick={downloadCSV}
-              className="flex h-[38px] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#217C91] px-4 text-xs font-semibold text-white transition hover:bg-[#19677A]"
+              disabled={downloading || loading || totalCount === 0}
+              className="flex h-[38px] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#217C91] px-4 text-xs font-semibold text-white transition hover:bg-[#19677A] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Download size={15} />
-              Download CSV
+              {downloading ? "Exporting..." : "Download CSV"}
             </button>
           </div>
         </div>
 
-        {/* REPORT PREVIEW */}
-
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-
           <div className="border-b border-slate-100 px-4 py-4">
-            <h2 className="text-sm font-bold text-[#203D4C]">
-              Report Preview
-            </h2>
-
+            <h2 className="text-sm font-bold text-[#203D4C]">Report Preview</h2>
             <p className="mt-1 text-xs text-slate-500">
-              {filteredData.length} matching records · showing first{" "}
-              {Math.min(filteredData.length, 7)}
+              {totalCount} matching records · showing first {previewRows.length}
             </p>
           </div>
 
-          {/* TABLE */}
+          {errorMessage && (
+            <div className="border-b border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
+              {errorMessage}
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-slate-200 bg-[#F6F9FA]">
-                  {currentReport.columns.map((column) => (
+                  {columns.map((column) => (
                     <th
                       key={column.key}
                       className="px-3.5 py-3 text-[11px] font-semibold text-slate-600"
@@ -383,7 +424,6 @@ function Reports() {
                       {column.label}
                     </th>
                   ))}
-
                   <th className="px-3.5 py-3 text-center text-[11px] font-semibold text-slate-600">
                     Actions
                   </th>
@@ -391,54 +431,67 @@ function Reports() {
               </thead>
 
               <tbody className="divide-y divide-slate-200">
-                {filteredData.slice(0, 7).map((item) => (
-                  <tr
-                    key={item.id}
-                    className="transition hover:bg-[#F8FAFA]"
-                  >
-                    {currentReport.columns.map((column) => (
-                      <td
-                        key={column.key}
-                        className="px-3.5 py-3.5 text-xs text-slate-600"
-                      >
-                        {column.badge ? (
-                          <StatusBadge status={item[column.key]} />
-                        ) : column.date ? (
-                          <span className="whitespace-nowrap">
-                            {formatDate(item[column.key])}
-                          </span>
-                        ) : column.key === "amount" ? (
-                          `₹${Number(item[column.key]).toLocaleString("en-IN")}`
-                        ) : (
-                          <span
-                            className={
-                              ["applicant", "employee", "name"].includes(column.key)
-                                ? "font-semibold text-[#203D4C]"
-                                : ""
-                            }
-                          >
-                            {item[column.key] ?? "-"}
-                          </span>
-                        )}
-                      </td>
-                    ))}
-
-                    <td className="px-3.5 py-3.5 text-center">
-                      <button
-                        onClick={() => setViewRecord(item)}
-                        className="rounded-md p-1 text-slate-600 hover:bg-slate-100"
-                        title="View details"
-                      >
-                        <MoreHorizontal size={18} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-
-                {filteredData.length === 0 && (
+                {loading ? (
                   <tr>
                     <td
-                      colSpan={currentReport.columns.length + 1}
+                      colSpan={columns.length + 1}
+                      className="px-4 py-12 text-center text-sm text-slate-500"
+                    >
+                      Loading report preview...
+                    </td>
+                  </tr>
+                ) : (
+                  previewRows.map((item, idx) => (
+                    <tr
+                      key={item.id ?? `${reportType}-${idx}`}
+                      className="transition hover:bg-[#F8FAFA]"
+                    >
+                      {columns.map((column) => (
+                        <td
+                          key={column.key}
+                          className="px-3.5 py-3.5 text-xs text-slate-600"
+                        >
+                          {column.badge ? (
+                            <StatusBadge status={item[column.key]} />
+                          ) : column.date ? (
+                            <span className="whitespace-nowrap">
+                              {formatDate(item[column.key])}
+                            </span>
+                          ) : column.key === "amount" ? (
+                            formatAmount(item[column.key])
+                          ) : (
+                            <span
+                              className={
+                                ["applicant", "employee", "name"].includes(
+                                  column.key
+                                )
+                                  ? "font-semibold text-[#203D4C]"
+                                  : ""
+                              }
+                            >
+                              {item[column.key] ?? "-"}
+                            </span>
+                          )}
+                        </td>
+                      ))}
+
+                      <td className="px-3.5 py-3.5 text-center">
+                        <button
+                          onClick={() => setViewRecord(item)}
+                          className="rounded-md p-1 text-slate-600 hover:bg-slate-100"
+                          title="View details"
+                        >
+                          <MoreHorizontal size={18} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+
+                {!loading && previewRows.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={columns.length + 1}
                       className="px-4 py-12 text-center text-sm text-slate-500"
                     >
                       No records found for the selected filters.
@@ -450,27 +503,20 @@ function Reports() {
           </div>
         </div>
 
-        {/* FOOTER */}
-
         <p className="mt-5 text-xs text-slate-500">
-          Nettech India Institute · Sample data · Changes last for this session only
+          Nettech India Institute · Live API connected to /reports/preview/
         </p>
       </div>
-
-      {/* VIEW RECORD MODAL */}
 
       {viewRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
           <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
-
             <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div>
                 <h2 className="text-lg font-bold text-[#203D4C]">
                   Record Details
                 </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  {reportType}
-                </p>
+                <p className="mt-1 text-xs text-slate-500">{reportType}</p>
               </div>
 
               <button
@@ -482,21 +528,18 @@ function Reports() {
             </div>
 
             <div className="space-y-4 p-5">
-              {currentReport.columns.map((column) => (
+              {columns.map((column) => (
                 <div
                   key={column.key}
                   className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 text-sm"
                 >
-                  <span className="text-slate-500">
-                    {column.label}
-                  </span>
-
+                  <span className="text-slate-500">{column.label}</span>
                   <span className="text-right font-semibold text-slate-800">
                     {column.date
                       ? formatDate(viewRecord[column.key])
                       : column.key === "amount"
-                      ? `₹${Number(viewRecord[column.key]).toLocaleString("en-IN")}`
-                      : viewRecord[column.key]}
+                      ? formatAmount(viewRecord[column.key])
+                      : viewRecord[column.key] ?? "-"}
                   </span>
                 </div>
               ))}
