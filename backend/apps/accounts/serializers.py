@@ -221,25 +221,7 @@ class ForgotPasswordSerializer(serializers.Serializer):
         user = User.objects.filter(email__iexact=email, is_active=True).first()
         if not user:
             return
-
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = default_token_generator.make_token(user)
-        frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:5173").rstrip("/")
-        reset_link = f"{frontend_url}/reset-password?uid={uid}&token={token}"
-
-        send_mail(
-            subject="Nettech India CMS - Password Reset Request",
-            message=(
-                f"Hello {user.full_name or user.email},\n\n"
-                "We received a request to reset your Nettech India CMS password.\n"
-                "Click the link below to set a new password:\n\n"
-                f"{reset_link}\n\n"
-                "If you did not request this, you can safely ignore this email."
-            ),
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@nettechindia.in"),
-            recipient_list=[user.email],
-            fail_silently=False,
-        )
+        send_forgot_password_email(user)
 
 
 # =========================================================
