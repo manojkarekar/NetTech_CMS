@@ -4,6 +4,7 @@ from django.db import transaction
 from rest_framework import serializers
 
 from backend.apps.accounts.models import Role, UserBranchRole
+from backend.apps.accounts.services import send_welcome_email
 from backend.apps.branches.models import Branch
 from .models import HRProfile
 
@@ -64,11 +65,10 @@ class HRCreateSerializer(serializers.ModelSerializer):
         validated_data.pop("confirm_password")
 
         branch = validated_data["branch"]
-        role = Role.objects.filter(code=Role.Code.HR).first()
-        if not role:
-            raise serializers.ValidationError(
-                {"role_code": "HR role is not configured."}
-            )
+        role, _ = Role.objects.get_or_create(
+            code=Role.Code.HR,
+            defaults={"name": "HR", "is_active": True},
+        )
 
         user = User.objects.create_user(
             email=email,
@@ -83,7 +83,18 @@ class HRCreateSerializer(serializers.ModelSerializer):
             is_active=True,
         )
 
-        return HRProfile.objects.create(user=user, **validated_data)
+        profile = HRProfile.objects.create(user=user, **validated_data)
+
+        transaction.on_commit(
+            lambda: send_welcome_email(
+                user=user,
+                role=role,
+                branch=branch,
+                default_password=password,
+            )
+        )
+
+        return profile
 
     def to_representation(self, instance):
         return {

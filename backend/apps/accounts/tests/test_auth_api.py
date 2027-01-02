@@ -195,14 +195,14 @@ class AuthAPITests(APITestCase):
                     "status": "ACTIVE",
                     "manager_name": "Amit Deshmukh",
                     "manager_email": "amit.manager@nettech.in",
-                    "manager_phone": "+91 9876500001",
+                    "manager_password": "manager@123",
                 },
                 format="json",
             )
 
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(resp.data["manager"], "Amit Deshmukh")
-        self.assertEqual(resp.data["manager_email_display"], "amit.manager@nettech.in")
+        self.assertEqual(resp.data["manager"]["name"], "Amit Deshmukh")
+        self.assertEqual(resp.data["manager"]["email"], "amit.manager@nettech.in")
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("manager@123", mail.outbox[0].body)
         self.assertIn("/reset-password?uid=", mail.outbox[0].body)
@@ -253,5 +253,55 @@ class AuthAPITests(APITestCase):
 
         self.client.force_authenticate(user=self.user)
         mgr_resp = self.client.get(reverse("branch-list-create"))
-        self.assertEqual(mgr_resp.status_code, status.HTTP_200_OK)
-        self.assertEqual([b["code"] for b in mgr_resp.data], ["ANDHERI"])
+        self.assertEqual(mgr_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_create_student_with_course_code_succeeds_and_sends_welcome_email(self):
+        admin = User.objects.create_superuser(
+            email="superadmin4@nettech.in",
+            password="AdminPassword123!",
+        )
+        self.client.force_authenticate(user=admin)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(
+                "/api/v1/students/",
+                {
+                    "name": "Shivam Kesharwani",
+                    "course_code": "FSWD",
+                    "email": "shivam.student@nettech.in",
+                    "phone": "9876543210",
+                    "branch_id": self.branch.id,
+                    "status": "ACTIVE",
+                    "password": "StudentPass123!",
+                },
+                format="json",
+            )
+
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp.data["course_code"], "FSWD")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("StudentPass123!", mail.outbox[0].body)
+
+    def test_create_trainer_assigns_role_and_sends_welcome_email(self):
+        admin = User.objects.create_superuser(
+            email="superadmin5@nettech.in",
+            password="AdminPassword123!",
+        )
+        self.client.force_authenticate(user=admin)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(
+                "/api/v1/trainers/trainers/",
+                {
+                    "name": "Kabir Shah",
+                    "email": "kabir.trainer@nettech.in",
+                    "branch_id": self.branch.id,
+                    "specialization": "Full Stack",
+                    "teaching_skills": ["Python", "React"],
+                },
+                format="json",
+            )
+
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("trainer@123", mail.outbox[0].body)

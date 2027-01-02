@@ -7,6 +7,7 @@ from rest_framework import serializers
 from backend.apps.branches.models import Branch
 from backend.apps.students.models import Student
 from backend.apps.accounts.models import Role, UserBranchRole
+from backend.apps.accounts.services import send_welcome_email
 
 User = get_user_model()
 
@@ -158,6 +159,15 @@ class BranchSerializer(serializers.ModelSerializer):
             branch=branch,
             role=role,
             is_active=True,
+        )
+
+        transaction.on_commit(
+            lambda: send_welcome_email(
+                user=manager,
+                role=role,
+                branch=branch,
+                default_password=manager_password,
+            )
         )
 
         return branch

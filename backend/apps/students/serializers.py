@@ -7,6 +7,7 @@ from rest_framework import serializers
 
 from backend.apps.students.models import Student
 from backend.apps.accounts.models import Role, UserBranchRole
+from backend.apps.accounts.services import DEFAULT_ROLE_PASSWORDS, send_welcome_email
 from backend.apps.branches.models import Branch
 
 from backend.apps.students.models import (
@@ -87,6 +88,20 @@ class StudentSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    student_class = serializers.CharField(
+        max_length=50,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
+
+    course_code = serializers.CharField(
+        max_length=50,
+        required=False,
+        allow_blank=True,
+        write_only=True,
+    )
+
     class Meta:
         model = Student
 
@@ -95,6 +110,7 @@ class StudentSerializer(serializers.ModelSerializer):
             "password",
             "name",
             "student_class",
+            "course_code",
             "section",
             "email",
             "phone",
@@ -155,12 +171,12 @@ class StudentSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
 
-        password = validated_data.pop("password", None)
-
-        if not password:
-            raise serializers.ValidationError({
-                "password": "Password is required when creating a student."
-            })
+        password = validated_data.pop("password", None) or DEFAULT_ROLE_PASSWORDS.get(
+            Role.Code.STUDENT, "student@123"
+        )
+        course_code = validated_data.pop("course_code", "").strip()
+        if not validated_data.get("student_class") and course_code:
+            validated_data["student_class"] = course_code
 
         branch = validated_data.pop("branch")
 
@@ -176,10 +192,10 @@ class StudentSerializer(serializers.ModelSerializer):
             phone=phone,
         )
 
-        # Get active Student role
-        role = Role.objects.get(
+        # Get or create active Student role
+        role, _ = Role.objects.get_or_create(
             code=Role.Code.STUDENT,
-            is_active=True,
+            defaults={"name": "Student", "is_active": True},
         )
 
         # Create student profile linked to User
@@ -197,7 +213,21 @@ class StudentSerializer(serializers.ModelSerializer):
             is_active=True,
         )
 
+        transaction.on_commit(
+            lambda: send_welcome_email(
+                user=user,
+                role=role,
+                branch=branch,
+                default_password=password,
+            )
+        )
+
         return student
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["course_code"] = instance.student_class
+        return data
 
     # -------------------------------------------------
     # Update student
@@ -207,6 +237,9 @@ class StudentSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
 
         password = validated_data.pop("password", None)
+        course_code = validated_data.pop("course_code", "").strip()
+        if not validated_data.get("student_class") and course_code:
+            validated_data["student_class"] = course_code
 
         branch = validated_data.pop("branch", None)
 

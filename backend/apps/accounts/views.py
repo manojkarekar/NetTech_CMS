@@ -11,6 +11,7 @@ from backend.apps.accounts.serializers import (
     ForgotPasswordSerializer,
     LoginSerializer,
     LogoutSerializer,
+    ProvisionUserSerializer,
     ResetPasswordSerializer,
     UserMeSerializer,
 )

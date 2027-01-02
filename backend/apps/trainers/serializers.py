@@ -2,6 +2,8 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework import serializers
 
+from backend.apps.accounts.models import Role
+from backend.apps.accounts.services import provision_user_with_role
 from backend.apps.branches.models import Branch
 from .models import Trainer
 
@@ -57,26 +59,14 @@ class TrainerSerializer(serializers.ModelSerializer):
         validated_data["email"] = email
 
         if user is None:
-            user = User.objects.filter(email__iexact=email).first()
-            if user is None:
-                create_kwargs = {"email": email, "is_active": True}
-                if any(f.name == "username" for f in User._meta.fields):
-                    create_kwargs["username"] = email
-                user = User(**create_kwargs)
-                if password:
-                    user.set_password(password)
-                else:
-                    user.set_unusable_password()
-                user.save()
-            elif password:
-                user.set_password(password)
-                user.save(update_fields=["password"])
-
-            # Assign Trainer role if your User model has a `role` field
-            if hasattr(user, "role") and not user.role:
-                user.role = "TRAINER"  # match your User.Role enum/choice value
-                user.save(update_fields=["role"])
-
+            user, _assignment, _pwd, _is_new = provision_user_with_role(
+                email=email,
+                full_name=validated_data.get("name", ""),
+                role_code=Role.Code.TRAINER,
+                branch=validated_data["branch"],
+                password=password,
+                send_email=True,
+            )
             validated_data["user"] = user
 
         return super().create(validated_data)
