@@ -5,6 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.db.models import Q
+from django.db import transaction
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
@@ -13,11 +14,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from backend.apps.accounts.models import Role
-from backend.apps.accounts.services import (
-    get_active_branch_roles,
-    provision_user_with_role,
-    send_forgot_password_email,
-)
+from backend.apps.accounts.services import get_active_branch_roles
 from backend.apps.branches.models import Branch
 from backend.apps.hr.models import HRProfile
 from backend.apps.students.models import Student
@@ -289,53 +286,75 @@ class HRLoginSerializer(serializers.Serializer):
             "access": str(refresh.access_token),
             "refresh": str(refresh),
         }
-
-
+        
 class ProvisionUserSerializer(serializers.Serializer):
     email = serializers.EmailField()
-    full_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
-    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    full_name = serializers.CharField(max_length=255)
+    phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
     role_code = serializers.ChoiceField(choices=Role.Code.choices)
-    branch_id = serializers.IntegerField(required=False, allow_null=True)
-    password = serializers.CharField(
-        write_only=True,
+    branch = serializers.PrimaryKeyRelatedField(
+        queryset=Branch.objects.all(),
         required=False,
-        allow_blank=True,
-        trim_whitespace=False,
+        allow_null=True,
     )
+
+    def validate_email(self, value):
+        email = value.strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError("A user with this email already exists.")
+        return email
 
     def validate(self, attrs):
         role_code = attrs["role_code"]
-        branch_id = attrs.get("branch_id")
-
-        if role_code != Role.Code.SUPER_ADMIN and not branch_id:
-            raise serializers.ValidationError(
-                {"branch_id": "A branch is required for this role."}
-            )
-
-        branch = None
-        if branch_id is not None:
-            branch = Branch.objects.filter(pk=branch_id).first()
-            if not branch:
-                raise serializers.ValidationError({"branch_id": "Branch not found."})
-
-        attrs["branch"] = branch
+        branch = attrs.get("branch")
+        if role_code != Role.Code.SUPER_ADMIN and branch is None:
+            raise serializers.ValidationError({"branch": "Branch is required for this role."})
         return attrs
 
-    def create(self, validated_data):
-        user, assignment, default_password, is_new_user = provision_user_with_role(
-            email=validated_data["email"],
-            full_name=validated_data.get("full_name", ""),
-            phone=validated_data.get("phone", ""),
-            role_code=validated_data["role_code"],
-            branch=validated_data.get("branch"),
-            password=validated_data.get("password") or None,
-            send_email=True,
+    @transaction.atomic
+    def save(self, **kwargs):
+        data = self.validated_data
+        role = Role.objects.get(code=data["role_code"])
+        temp_password = secrets.token_urlsafe(12)
+
+        base_username = data["email"].split("@")[0]
+        username = base_username
+        suffix = 1
+        while User.objects.filter(username__iexact=username).exists():
+            username = f"{base_username}{suffix}"
+            suffix += 1
+
+        user = User.objects.create_user(
+            username=username,
+            email=data["email"],
+            password=temp_password,
+            full_name=data["full_name"].strip(),
+            phone=data.get("phone", "").strip(),
+            is_active=True,
         )
+
+        UserBranchRole.objects.create(
+            user=user,
+            role=role,
+            branch=data.get("branch"),
+            is_active=True,
+        )
+
+        send_mail(
+            subject="Nettech India CMS - Account Provisioned",
+            message=(
+                f"Hello {user.full_name},\n\n"
+                f"Your account has been created with role: {role.name}.\n"
+                f"Temporary password: {temp_password}\n"
+                "Please sign in and reset your password."
+            ),
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@nettechindia.in"),
+            recipient_list=[user.email],
+            fail_silently=True,
+        )
+
         return {
-            "user": UserMeSerializer(user).data,
-            "assigned_role": assignment.role.code,
-            "branch_id": assignment.branch_id,
-            "is_new_user": is_new_user,
-            "default_password_sent": bool(default_password),
+            "user": UserMeSerializer(user, context=self.context).data,
+            "role_code": role.code,
+            "branch_id": data["branch"].id if data.get("branch") else None,
         }
