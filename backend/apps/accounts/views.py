@@ -13,6 +13,7 @@ from backend.apps.accounts.serializers import (
     LogoutSerializer,
     ResetPasswordSerializer,
     UserMeSerializer,
+    ProvisionUserSerializer,
 )
 from backend.apps.accounts.services import get_active_branch_roles
 
